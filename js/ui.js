@@ -66,8 +66,9 @@
     return '<button class="lord-chip ' + st + '" data-act="' + (lp ? 'focusp:' + lp.id : 'tab:lord') + '"><img src="art/p/lord.jpg" alt="" onerror="this.remove()"><span class="grow"><b>You, Lord of Fusehold</b> <span class="dim">level ' + S.lvl + '</span><small>' + L[0] + ' · ' +
       (st === 'hurt' ? L[1] + ' for ' + secs(F.lordHurt()) : lp ? (lp.mode === 'go' ? 'marching on ' + esc(W.byId[lp.target].name) : 'riding home') + ', ' + secs(F.eta(lp)) : L[1]) + '</small></span></button>';
   }
+  let stripOpen = false; try { stripOpen = localStorage.getItem('fh-strip') === '1'; } catch (e) {}
   function strip() {
-    let h = lordChip();
+    let h = '', top = '';
     const inc = S.parties.filter(p => p.target === 'h0' && p.mode === 'go');
     for (const p of inc.slice(0, 2)) {
       const m = p.owner === 'm' ? 1 : F.bMult(F.bot(p.owner));
@@ -76,13 +77,19 @@
       h += '<button class="alert" data-act="focusp:' + p.id + '"><b>' + (p.owner === 'm' ? F.SPECIES[p.type].role + ' horde' : esc(F.bn(F.bot(p.owner)))) + '</b> reaches Fusehold in ' + secs(F.eta(p)) +
         '. Attack ' + F.fmt(A) + ' vs your defense ' + F.fmt(D) + (D < A ? '. Bring troops home!' : '.') + '</button>';
     }
+    top = h; h = lordChip();
     const q = F.quest();
     if (q) {
       const done = F.questDone();
       h += '<div class="goal' + (done ? ' done' : '') + '"><span class="grow">Goal: ' + q.txt + ' <span class="dim">' + F.fmt(Math.min(q.prog(), q.need)) + '/' + F.fmt(q.need) + ' · +' + F.fmt(q.gold) + ' gold</span></span>' + (done ? '<button class="go sm" data-act="claim">Claim</button>' : '') + '</div>';
     }
     for (const fn of F.ui.strips) h += safe(fn);
-    set('strip', h);
+    // Collapsed by default: one slim line. Attack warnings always stay visible.
+    const st = F.lordState(), done = q && F.questDone(), news = /saga-now/.test(h);
+    const line = st !== 'home' ? LSTATE[st][0] + (st === 'hurt' ? ' · ' + secs(F.lordHurt()) : '') : q ? 'Goal: ' + q.txt + ' ' + F.fmt(Math.min(q.prog(), q.need)) + '/' + F.fmt(q.need) : 'Lord level ' + S.lvl;
+    const bar = '<div class="strip-min ' + st + '"><button class="strip-tog" data-act="striptog" aria-expanded="' + stripOpen + '"><img src="art/p/lord.jpg" alt="" onerror="this.remove()"><span class="grow">' + (stripOpen ? 'Hide details' : line) + '</span>' + (news && !stripOpen ? '<i class="pip"></i>' : '') + '<span class="chev">' + (stripOpen ? '▴' : '▾') + '</span></button>' +
+      (!stripOpen && done ? '<button class="go sm" data-act="claim">Claim</button>' : !stripOpen && news ? '<button class="go sm" data-act="saga-now">Play ▸</button>' : '') + '</div>';
+    set('strip', top + bar + (stripOpen ? h : ''));
   }
 
   /* ---------- map sheet ---------- */
@@ -358,6 +365,7 @@
       case 'desel': sel = null; comp = null; break;
       case 'compose': { const h = S.heroes.find(x => !x.busy); if (!h) { err = 'Every hero is out. Wait for a party to return, or hire another hero.'; break; } comp = { target: sel.id, hero: h.id, frac: 0.5 }; break; }
       case 'chero': if (comp) comp.hero = +v; break;
+      case 'striptog': stripOpen = !stripOpen; try { localStorage.setItem('fh-strip', stripOpen ? '1' : '0'); } catch (e) {} break;
       case 'cfrac': if (comp) comp.frac = +v; break;
       case 'clead': if (comp) comp.lead = v === '1'; break;
       case 'send': if (comp) { err = F.send(comp.target, comp.hero, comp.frac, !!comp.lead && F.canChannel()); if (!err) { toast(comp.lead ? 'You ride out. Fusion sleeps until you return.' : 'Party sent'); comp = null; } } break;

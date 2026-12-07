@@ -89,3 +89,14 @@ img.story-thumb[src^="art/"], img.career-arb[src^="art/"], img.exch-av[src^="art
 .rival-card { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(43,29,18,.15); cursor: pointer; }
 .rival-card img { width: 52px; height: 52px; }
 p.talent { font-size: 13.5px; color: var(--dim); margin-top: -4px; }
+
+/* slim status line instead of stacked banners */
+.strip-min { display: flex; align-items: center; gap: 6px; }
+.strip-tog { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 4px; min-height: 32px; background: var(--slate); border: 1px solid rgba(43,29,18,.25); border-radius: 16px; color: var(--ink); font-size: 13px; text-align: left; }
+.strip-tog img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--gold-deep); flex: none; }
+.strip-tog .grow { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.strip-tog .chev { color: var(--dim); font-size: 11px; }
+.strip-tog .pip { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); flex: none; }
+.strip-min.away .strip-tog { border-color: var(--fuse); color: var(--fuse); }
+.strip-min.hurt .strip-tog { border-color: var(--bad); color: var(--bad); }
+.strip-min + * { margin-top: 6px; }
