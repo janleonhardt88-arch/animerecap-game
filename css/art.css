@@ -45,3 +45,33 @@ img.story-thumb[src^="art/"], img.career-arb[src^="art/"], img.exch-av[src^="art
 
 .autofuse { margin-top: 10px; gap: 10px; align-items: center; }
 .autofuse button.on { background: var(--gold-bright, #e0b354); color: var(--fuse-ink, #2a1804); border-color: var(--gold-deep, #7a4f0e); }
+
+/* ---------- Cleaner panels ---------- */
+.help-text { display: none; }
+.panel.show-help > .help-text { display: block; }
+.help-btn {
+  min-height: 0; width: 24px; height: 24px; padding: 0; margin-left: 8px; vertical-align: middle;
+  border-radius: 50%; font: 700 13px/1 var(--body); text-transform: none; letter-spacing: 0;
+  background: transparent; color: var(--dim); border: 1px solid var(--line); box-shadow: none;
+}
+.help-btn::after { content: ""; position: absolute; inset: -10px; }
+.help-btn { position: relative; }
+.panel.show-help .help-btn { background: var(--ink); color: var(--slate); border-color: var(--ink); }
+
+/* Army tab automation */
+.auto-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.auto-k { font-weight: 700; color: var(--ink); display: flex; flex-direction: column; }
+.auto-k small { font-weight: 400; font-size: 12px; color: var(--dim); }
+.seg.mini { display: flex; gap: 0; flex: none; }
+.seg.mini button { min-height: 36px; padding: 0 10px; border-radius: 0; margin: 0; font-size: 13px; }
+.seg.mini button:first-child { border-radius: 8px 0 0 8px; }
+.seg.mini button:last-child { border-radius: 0 8px 8px 0; }
+.seg.mini button + button { border-left-width: 0; }
+.seg.mini button.on { background: var(--gold-bright, #e0b354); color: var(--fuse-ink, #2a1804); border-color: var(--gold-deep, #7a4f0e); font-weight: 700; }
+.auto-note { margin: 8px 0 0; font-size: 12px; color: var(--dim); }
+.troop-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.troop-head h3 { margin: 0 0 2px; }
+.troop-head .small { font-size: 12px; }
+.troop-panel .troop-art { width: 56px; height: 56px; }
+.locked-note { margin: 8px 0 0; font-size: 13px; color: var(--dim); font-style: italic; }
+@media (max-width: 400px) { .auto-row { flex-wrap: wrap; } .seg.mini button { padding: 0 8px; } }

@@ -14,6 +14,8 @@
     return JSON.stringify(window.__relayMsgs.slice(n0));
   };
   const gen = async (prompt, name) => {
+    // a fresh chat per image: long chats fail far more often
+    const nc = document.querySelector('a[href="/app"]'); if (nc) { nc.click(); await sl(3000); }
     const n0 = document.querySelectorAll(Q).length, r0 = document.querySelectorAll('model-response').length;
     const ed = document.querySelector('div.ql-editor[contenteditable="true"]'); ed.focus();
     document.execCommand('selectAll'); document.execCommand('insertText', false, prompt); await sl(900);

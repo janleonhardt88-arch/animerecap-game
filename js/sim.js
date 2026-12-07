@@ -637,13 +637,30 @@
   // Troops, workers and goods only: materials are spent at specific grades, relics are a choice.
   F.autoFuse = () => !!S && S.auto !== false;
   F.setAutoFuse = on => { S.auto = !!on; };
+  // Auto-recruit: spend a share of newly earned gold on your own people (cheapest troops), up to barracks room.
+  F.autoBuy = () => (S && S.autoBuy) || 0;
+  F.setAutoBuy = v => { S.autoBuy = Math.max(0, Math.min(1, +v || 0)); S.autoPot = 0; lastGold = S.gold; };
+  let lastGold = null;
+  F.on('newgame', () => { lastGold = null; }); F.on('load', () => { lastGold = null; });
   let autoT = 0;
   function autoFuse(dt) {
     autoT += dt; if (autoT < 1.5) return; autoT = 0;
-    if (!F.autoFuse()) return;
+    if (!F.autoFuse()) { autoBuy(); return; }
     if (F.canFuse(S.troops)) { const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge') + F.sum('fuseBonus')); if (r.made) { S.stats.fused += r.made; r.auto = true; F.fire('fuse', r); } }
     for (let i = 0; i < 4; i++) { const n = Math.floor(S.workers[i] / F.WNEED[i]); if (n) { S.workers[i] -= n * F.WNEED[i]; S.workers[i + 1] += n; } }
     for (const g in S.goods) F.fuseGoods(g);
+    autoBuy();
+  }
+  function autoBuy() {
+    if (lastGold === null) lastGold = S.gold;
+    const gain = S.gold - lastGold, share = F.autoBuy();
+    if (share > 0 && gain > 0) S.autoPot = Math.min(S.gold, (S.autoPot || 0) + gain * share);
+    if (share > 0 && S.autoPot >= 1) {
+      const t = S.starter, cost = F.recruitCost(t), room = F.cap() - F.troopsTotal();
+      const n = Math.min(room, Math.floor(S.autoPot / cost), Math.floor(S.gold / cost));
+      if (n > 0 && !F.recruit(t, n)) { S.autoPot -= n * cost; S.autoSpent = (S.autoSpent || 0) + n * cost; if (F.autoFuse() && F.canFuse(S.troops)) F.fuse(); }
+    }
+    lastGold = S.gold;
   }
   F.tick = function (dt) {
     if (!S || !S.starter || F.paused) return;

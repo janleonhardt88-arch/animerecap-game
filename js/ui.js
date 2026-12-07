@@ -12,7 +12,27 @@
   const mapCv = $('map'), mc = mapCv.getContext('2d'), holdCv = $('holdCv'), hc = holdCv.getContext('2d');
   const SHORT = ['Com', 'Unc', 'Rare', 'Sup', 'Epic', 'Leg', 'Myth'];
 
-  function set(id, html) { if (views[id] !== html) { views[id] = html; $(id).innerHTML = html; } }
+  function set(id, html) { if (views[id] !== html) { views[id] = html; $(id).innerHTML = html; if (/P$/.test(id)) tidy($(id)); } }
+  // Cleaner panels: a panel's long explanation moves behind a small "?" in its header. Open panels are remembered by title.
+  const helpOpen = new Set();
+  function tidy(root) {
+    for (const p of root.querySelectorAll('.panel')) {
+      const kids = [...p.children], d = kids.find(c => c.tagName === 'P' && c.classList.contains('dim'));
+      if (!d || d.textContent.length < 70 || d.querySelector('button')) continue;
+      if (kids.slice(0, kids.indexOf(d)).some(c => c.matches('button, .row:not(.between), table, .tiers, .tablewrap'))) continue;
+      const head = p.querySelector('h2, h3'); if (!head) continue;
+      const key = head.textContent.trim().slice(0, 40);
+      d.classList.add('help-text');
+      const b = document.createElement('button'); b.className = 'help-btn'; b.type = 'button'; b.textContent = '?'; b.setAttribute('aria-label', 'Explain'); b.dataset.help = key;
+      head.appendChild(b);
+      if (helpOpen.has(key)) p.classList.add('show-help');
+    }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.help-btn'); if (!b) return;
+    const p = b.closest('.panel'), k = b.dataset.help;
+    if (p.classList.toggle('show-help')) helpOpen.add(k); else helpOpen.delete(k);
+  });
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const svg = (t, s) => '<svg class="ic" viewBox="0 0 24 24" width="' + (s || 16) + '" height="' + (s || 16) + '" aria-hidden="true"><path d="' + F.ICON[t] + '" fill="currentColor"/></svg>';
   const dis = b => b ? ' disabled' : '';
@@ -144,21 +164,24 @@
     const wroom = F.wcap() - F.workCount();
     h += '<div class="panel"><div class="row between"><h2>Workers</h2><span class="tag">' + F.workCount() + ' / ' + F.wcap() + '</span></div><p class="dim">Peasants cost 5 gold. Fuse them into skilled craftsmen: the Forge and Alchemist work faster with better workers. Work power ' + F.fmt(F.workPow()) + '.</p>' +
       tiers(S.workers, F.WORKER.map(w => w.slice(0, 6))) +
-      '<div class="row"><button class="grow" data-act="wrec:1"' + dis(wroom < 1 || S.gold < 5) + '>+1</button><button class="grow" data-act="wrec:5"' + dis(wroom < 5 || S.gold < 25) + '>+5</button><button class="grow" data-act="wrec:max"' + dis(wroom < 1 || S.gold < 5) + '>Max</button><button class="grow go" data-act="wfuse"' + dis(!F.canFuseWorkers()) + '>Fuse</button></div></div>';
+      '<div class="row"><button class="grow" data-act="wrec:1"' + dis(wroom < 1 || S.gold < 5) + '>+1</button><button class="grow" data-act="wrec:5"' + dis(wroom < 5 || S.gold < 25) + '>+5</button><button class="grow" data-act="wrec:max"' + dis(wroom < 1 || S.gold < 5) + '>Max</button>' + (F.autoFuse() ? '' : '<button class="grow go" data-act="wfuse"' + dis(!F.canFuseWorkers()) + '>Fuse</button>') + '</div></div>';
     return h;
   }
   function vArmy() {
     const cap = F.fuseCap();
     let h = '<div class="panel"><div class="row between"><h2>Fusion</h2><span class="tag">' + F.troopsTotal() + ' / ' + F.cap() + ' troops</span></div>' +
       '<p class="dim">2 Common fuse into 1 Uncommon, then 3, 4, 5, 6 and 7 per step. Each step is about 30% stronger than what went in and frees barracks space. Your ' + F.RANKS[S.b.hall] + ' can fuse up to <b style="color:' + F.TCOL[cap] + '">' + F.TIERS[cap] + '</b>.</p>' +
-      '<button class="fuse" data-act="fuse"' + dis(!F.canFuse(S.troops)) + '>Fuse all troops</button>' +
-      '<div class="row between autofuse"><span class="dim grow">Auto-fuse troops, workers and goods as soon as there are enough</span><button class="sm' + (F.autoFuse() ? ' on' : '') + '" data-act="autofuse" aria-pressed="' + F.autoFuse() + '">' + (F.autoFuse() ? 'On' : 'Off') + '</button></div></div>';
+      (F.autoFuse() ? '' : '<button class="fuse" data-act="fuse"' + dis(!F.canFuse(S.troops)) + '>Fuse all troops</button>') +
+      '<div class="auto-row"><span class="auto-k">Auto-fuse</span><div class="seg mini"><button class="' + (F.autoFuse() ? 'on' : '') + '" data-act="autofuse:1">On</button><button class="' + (F.autoFuse() ? '' : 'on') + '" data-act="autofuse:0">Off</button></div></div>' +
+      '<div class="auto-row"><span class="auto-k">Auto-recruit<small>share of new gold spent on ' + F.SPECIES[S.starter].name + '</small></span><div class="seg mini">' +
+      [0, 0.25, 0.5, 0.75, 1].map(v => '<button class="' + (F.autoBuy() === v ? 'on' : '') + '" data-act="autobuy:' + v + '">' + (v ? Math.round(v * 100) + '%' : 'Off') + '</button>').join('') + '</div></div>' +
+      (F.autoBuy() ? '<p class="auto-note">Spent so far: ' + F.fmt(S.autoSpent || 0) + ' gold' + (F.troopsTotal() >= F.cap() ? ' · barracks full, waiting for fusion or more Barracks' : '') + '</p>' : '') + '</div>';
     for (const t of F.TYPES) {
       const sp = F.SPECIES[t], open = F.canRecruit(t), cost = F.recruitCost(t), room = F.cap() - F.troopsTotal(), mx = Math.max(0, Math.min(Math.floor(S.gold / cost), room));
-      h += '<div class="panel"><div class="row between"><h3>' + svg(t, 18) + ' ' + sp.name + ' <span class="dim">' + sp.role + (t === S.starter ? ', your people' : '') + '</span></h3><span class="dim">beats ' + F.SPECIES[F.BEATS[t]].role + ' ' + svg(F.BEATS[t], 12) + '</span></div>';
-      h += '<div class="troop-intro"><img class="troop-art" src="art/t/' + t + '.jpg" alt="" loading="lazy" onerror="this.remove()"><p class="dim">' + sp.blurb + '</p></div>';
+      h += '<div class="panel troop-panel"><div class="troop-head"><img class="troop-art" src="art/t/' + t + '.jpg" alt="" loading="lazy" onerror="this.remove()"><div class="grow"><h3>' + sp.name + ' <span class="dim">' + sp.role + (t === S.starter ? ' · yours' : '') + '</span></h3><span class="dim small">beats ' + F.SPECIES[F.BEATS[t]].role + ' ' + svg(F.BEATS[t], 12) + '</span></div></div>';
+      h += '<p class="dim">' + sp.blurb + ' Recruits cost ' + cost + ' gold each.</p>';
       h += tiers(S.troops[t]);
-      if (!open) h += '<p class="dim">Grow to a Hamlet to recruit them (6 gold each).</p>';
+      if (!open) h += '<p class="locked-note">Grow to a Hamlet to recruit them (6 gold each).</p>';
       else h += '<div class="row"><button class="grow" data-act="rec:' + t + ',1"' + dis(mx < 1) + '>+1 <span class="dim">' + cost + 'g</span></button><button class="grow" data-act="rec:' + t + ',10"' + dis(mx < 10) + '>+10</button><button class="grow go" data-act="rec:' + t + ',max"' + dis(mx < 1) + '>Max +' + F.fmt(mx) + '</button></div>';
       h += '</div>';
     }
@@ -191,7 +214,7 @@
       h += '<div class="panel"><div class="row between"><h2>' + G.name + '</h2><span class="row">' + chip(tr >= 1, 'trend ' + (tr >= 1 ? '+' : '') + ((tr - 1) * 100).toFixed(0) + '%') + chip(S.sat[g] > 0.7, 'demand ' + Math.round(S.sat[g] * 100) + '%') + '</span></div>';
       h += bl ? '<p class="dim">Your ' + F.BLD[G.bld].name + ' makes ' + (F.workRate(G.bld) * 60).toFixed(1) + ' Common ' + G.name.toLowerCase() + ' a minute. Fuse 2 into 1 of the next rank: it sells for about three times as much. Selling a lot at once lowers demand for a while.</p>' : '<p class="dim">Build a ' + F.BLD[G.bld].name + ' in the Hold tab to make ' + G.name.toLowerCase() + '.</p>';
       h += tiers(S.goods[g], G.price.map((_, t) => F.fmt(F.price(g, t)) + 'g'));
-      h += '<div class="row"><button class="grow" data-act="gfuse:' + g + '"' + dis(!F.canFuseGoods(g)) + '>Fuse</button><button class="grow go" data-act="sell:' + g + '"' + dis(v < 1) + '>Sell all +' + F.fmt(v) + '</button></div></div>';
+      h += '<div class="row">' + (F.autoFuse() ? '' : '<button class="grow" data-act="gfuse:' + g + '"' + dis(!F.canFuseGoods(g)) + '>Fuse</button>') + '<button class="grow go" data-act="sell:' + g + '"' + dis(v < 1) + '>Sell all +' + F.fmt(v) + '</button></div></div>';
     }
     h += '<div class="panel"><h2>Materials</h2><p class="dim">Buildings and growth need timber, stone and iron of rising grades. Buy grade I at 10 per gold, then fuse 3 into 1 of the next grade.</p>';
     for (const m of F.MATS) {
@@ -341,7 +364,8 @@
       }
       case 'equip': { const [hid, rid] = v.split(','); err = F.equip(+hid, +rid || null); showNext(); break; }
       case 'evc': { const r = F.choose(+v); if (r && r.err) err = r.err; else { showNext(); if (r) toast(r.msg); } break; }
-      case 'autofuse': F.setAutoFuse(!F.autoFuse()); toast(F.autoFuse() ? 'Auto-fusion on' : 'Auto-fusion off'); break;
+      case 'autofuse': F.setAutoFuse(v === undefined ? !F.autoFuse() : v === '1'); break;
+      case 'autobuy': F.setAutoBuy(+v); break;
       case 'sound': sound = !sound; try { localStorage.setItem('fusehold-sound', sound ? '1' : '0'); } catch (_) { /* optional */ } if (sound) sfx('coin'); break;
       case 'ok': showNext(); break;
       case 'sub': { const [t, id] = v.split(','); subSel[t] = id; break; }
