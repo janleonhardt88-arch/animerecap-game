@@ -5,6 +5,10 @@
   let S = null, W = null, rnd = Math.random;
   const pathCache = {};
   F.ev = function () {};   // the UI replaces this to show reports
+  F.fire = function (type, d) { F.emit(type, d); F.ev(type, d); };   // modules listen with F.on(type, fn)
+  F.rand = () => rnd();
+  function initExt() { S.x = S.x || {}; for (const k in F.exts) if (S.x[k] === undefined) S.x[k] = F.exts[k](); }
+  F.gainRenown = function (n) { n *= F.mul('renown'); S.renown += n; return n; };
   F.paused = false;
   F.fogDirty = true;
   F.state = () => S;
@@ -32,7 +36,7 @@
       sk: {}, bonusSp: 0, relics: [], pacts: {}, feats: {}, pending: null,
       heroes: [], parties: [], ent: {}, bots: [], feed: [], fog: new Array(N * N).fill(0), quest: 0, firsts: {},
       stats: { fused: 0, lairs: 0, maxLair: -1, sold: 0, nodes: 0, rivalWins: 0, gradeA: 0, gradeS: 0, repelled: 0, sacks: 0, pacts: 0, relicMax: 0, sieges: 0 },
-      nextId: 1, ended: false
+      nextId: 1, ended: false, x: {}
     };
     rnd = F.rng(S.seed ^ 0x5bd1);
     for (const e of W.ents) {
@@ -48,6 +52,7 @@
     });
     const h = ent('h0'); reveal(h.x + 0.5, h.y + 0.5, F.visionR());
     F.log('The trial begins. A ward protects every hold until day ' + (F.PROTECT + 1) + '.', 'sys');
+    initExt(); F.emit('newgame', S);
     return S;
   };
   F.load = function (data) {
@@ -56,6 +61,7 @@
     W = w; S = data; if (S.v === 3 || S.pending) F.upgradeSave(S); rnd = F.rng((S.seed ^ 0x5bd1) + Math.floor(S.clock * 10));
     for (const k in pathCache) delete pathCache[k];
     F.fogDirty = true;
+    initExt(); F.emit('load', S);
     return true;
   };
 
@@ -70,33 +76,33 @@
     }
     if (ch) F.fogDirty = true;
   }
-  F.visionR = () => 5 + S.b.hall + 2 * S.b.lookout + 2 * F.sk('watch');
+  F.visionR = () => Math.round(5 + S.b.hall + 2 * S.b.lookout + 2 * F.sk('watch') + F.sum('vision'));
   F.revealHome = () => { const h = ent('h0'); reveal(h.x + 0.5, h.y + 0.5, F.visionR()); };
   F.seen = (x, y) => S.fog[Math.floor(y) * N + Math.floor(x)] === 1;
 
   /* ---------- derived numbers ---------- */
   F.heroOf = p => S.heroes.find(h => h.id === p.hero);
   F.heroMult = h => h ? (1 + 0.06 * (h.lvl - 1)) * (h.trait === 'vanguard' ? 1.2 : 1) * (1 + 0.08 * F.relicVal(h, 'blade')) : 1;
-  F.pMult = () => (1 + 0.05 * S.b.totem) * (1 + 0.03 * (S.lvl - 1)) * (1 + 0.1 * (S.b.hall - 1)) * (1 + 0.06 * F.sk('drill')) * (1 + 0.15 * F.sk('ascend'));
-  F.dMult = () => F.pMult() * (1 + 0.15 * S.b.walls) * (1 + 0.1 * S.b.towers) * (1 + 0.1 * F.sk('fortify'));
-  F.bMult = b => (1 + 0.1 * (b.rank - 1)) * (1 + 0.03 * (b.lvl - 1)) * (1 + 0.02 * S.day);   // rivals learn too
+  F.pMult = () => (1 + 0.05 * S.b.totem) * (1 + 0.03 * (S.lvl - 1)) * (1 + 0.1 * (S.b.hall - 1)) * (1 + 0.06 * F.sk('drill')) * (1 + 0.15 * F.sk('ascend')) * F.mul('power');
+  F.dMult = () => F.pMult() * (1 + 0.15 * S.b.walls) * (1 + 0.1 * S.b.towers) * (1 + 0.1 * F.sk('fortify')) * F.mul('defense');
+  F.bMult = b => (1 + 0.1 * (b.rank - 1)) * (1 + 0.03 * (b.lvl - 1)) * (1 + 0.02 * S.day) * F.mul('botPower');   // rivals learn too
   F.bDef = b => F.bMult(b) * (1 + 0.15 * b.rank) * F.PERS[b.pers].def;
   F.bCap = b => Math.round(40 * Math.pow(b.rank, 1.5));
-  F.cap = () => 30 + 20 * S.b.barracks + 20 * F.sk('garrison');
-  F.wcap = () => 6 + 6 * S.b.houses;
-  F.heroSlots = () => Math.min(5, 1 + S.b.tavern);
+  F.cap = () => Math.round(30 + 20 * S.b.barracks + 20 * F.sk('garrison') + F.sum('cap'));
+  F.wcap = () => Math.round(6 + 6 * S.b.houses + F.sum('wcap'));
+  F.heroSlots = () => Math.min(6, 1 + S.b.tavern + F.sum('heroSlots'));
   F.workCount = () => S.workers.reduce((a, v) => a + v, 0);
   F.workPow = () => S.workers.reduce((a, v, i) => a + v * F.WPOW[i], 0);
-  F.workRate = k => 0.025 * S.b[k] * Math.pow(F.workPow(), 0.6) * (1 + 0.1 * (S.b.hall - 1)) * (1 + 0.2 * F.sk('crafts'));
+  F.workRate = k => 0.025 * S.b[k] * Math.pow(F.workPow(), 0.6) * (1 + 0.1 * (S.b.hall - 1)) * (1 + 0.2 * F.sk('crafts')) * F.mul('work');
   F.troopsTotal = () => F.count(S.troops) + S.parties.filter(p => p.owner === 'p').reduce((a, p) => a + F.count(p.army), 0);
   F.power = () => { let p = F.pow(S.troops); for (const q of S.parties) if (q.owner === 'p') p += F.pow(q.army); return p * F.pMult(); };
   F.garrisonDef = () => F.pow(S.troops) * F.dMult();
   F.bPow = b => { let p = F.pow(b.army); for (const q of S.parties) if (q.owner === b.id) p += F.pow(q.army); return p * F.bMult(b); };
-  F.huntRate = () => { const g = F.pow(S.troops) * F.pMult(); return g > 0 ? (1 + 0.05 * Math.pow(g, 0.7)) * (1 + 0.2 * F.sk('tax')) : 0; };
+  F.huntRate = () => { const g = F.pow(S.troops) * F.pMult(); return g > 0 ? (1 + 0.05 * Math.pow(g, 0.7)) * (1 + 0.2 * F.sk('tax')) * F.mul('hunt') : 0; };
   F.nodeRate = e => 0.5 * (1 + e.tier);
   F.lvlNeed = () => 80 * Math.pow(1.75, S.lvl - 1);
   F.heroNeed = h => 20 * Math.pow(h.lvl, 1.8);
-  F.siegeStr = d => 60 * Math.pow(1.55, d - F.PROTECT - 1);
+  F.siegeStr = d => 60 * Math.pow(1.55, d - F.PROTECT - 1) * F.mul('horde');
   F.siegeType = d => F.TYPES[d % 4];
 
   /* ---------- troops and workers ---------- */
@@ -110,7 +116,7 @@
     if (n <= 0) return room <= 0 ? 'Barracks are full. Fuse troops or build more barracks.' : 'Not enough gold.';
     S.gold -= n * c; S.troops[type][0] += n; return null;
   };
-  F.fuseCap = () => Math.min(6, S.b.hall + 1 + F.sk('deep'));   // highest tier your hold can fuse into
+  F.fuseCap = () => Math.min(6, Math.round(S.b.hall + 1 + F.sk('deep') + F.sum('fuseCap')));   // highest tier your hold can fuse into
   F.fuseArmy = function (a, cap, bonus) {
     let made = 0, used = 0;
     const top = cap === undefined ? 6 : cap;
@@ -121,7 +127,7 @@
     return { made, used };
   };
   F.canFuse = a => F.TYPES.some(t => a[t].some((v, i) => i < F.fuseCap() && v >= F.NEED[i]));
-  F.fuse = function () { const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge')); if (r.made) { S.stats.fused += r.made; F.ev('fuse', r); } return r; };
+  F.fuse = function () { const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge') + F.sum('fuseBonus')); if (r.made) { S.stats.fused += r.made; F.fire('fuse', r); } return r; };
   F.recruitWorkers = function (n) {
     const room = F.wcap() - F.workCount();
     if (n === 'max') n = Math.min(Math.floor(S.gold / 5), room);
@@ -133,7 +139,7 @@
   F.fuseWorkers = function () {
     let made = 0;
     for (let i = 0; i < 4; i++) { const n = Math.floor(S.workers[i] / F.WNEED[i]); if (n) { S.workers[i] -= n * F.WNEED[i]; S.workers[i + 1] += n; made += n; } }
-    if (made) F.ev('fuse', { made, used: 0 });
+    if (made) F.fire('fuse', { made, used: 0 });
     return made;
   };
 
@@ -149,18 +155,21 @@
     if (S.heroes.length >= F.heroSlots()) return 'Upgrade the Tavern to hire more heroes.';
     const c = F.hireCost(); if (S.gold < c) return 'Not enough gold.';
     S.gold -= c; const h = newHero(); S.heroes.push(h);
-    F.ev('toast', h.name + ' joins you: ' + F.TRAITS[h.trait].name);
+    F.fire('toast', h.name + ' joins you: ' + F.TRAITS[h.trait].name);
     return null;
   };
   function heroXp(p, enemyPow) {
     const h = F.heroOf(p); if (!h) return;
-    h.xp += Math.sqrt(enemyPow) * (1 + 0.15 * S.b.training) * (1 + 0.25 * F.relicVal(h, 'charm')) * (1 + 0.5 * F.sk('warlord'));
-    while (h.xp >= F.heroNeed(h)) { h.xp -= F.heroNeed(h); h.lvl++; F.ev('toast', h.name + ' reached level ' + h.lvl); }
+    h.xp += Math.sqrt(enemyPow) * (1 + 0.15 * S.b.training) * (1 + 0.25 * F.relicVal(h, 'charm')) * (1 + 0.5 * F.sk('warlord')) * F.mul('heroXp');
+    while (h.xp >= F.heroNeed(h)) { h.xp -= F.heroNeed(h); h.lvl++; F.fire('toast', h.name + ' reached level ' + h.lvl); F.emit('heroLevel', h); }
   }
   function lordXp(x) {
-    S.xp += x * (1 + 0.15 * S.b.training);
-    while (S.xp >= F.lvlNeed()) { S.xp -= F.lvlNeed(); S.lvl++; F.ev('toast', 'Lord level ' + S.lvl + ': +1 skill point, troops +3% power'); }
+    S.xp += x * (1 + 0.15 * S.b.training) * F.mul('xp');
+    while (S.xp >= F.lvlNeed()) { S.xp -= F.lvlNeed(); S.lvl++; F.fire('toast', 'Lord level ' + S.lvl + ': +1 skill point, troops +3% power'); F.emit('levelup', S.lvl); }
   }
+  F.lordXp = lordXp;
+  F.addHero = function (trait) { const h = newHero(trait); S.heroes.push(h); return h; };
+  F.addTroops = function (type, tier, n) { S.troops[type][tier] += n; };
 
   F.pick = function (type) {
     S.starter = type; S.troops[type][0] = 10;
@@ -168,6 +177,7 @@
     const others = F.TYPES.filter(t => t !== type);
     S.bots.forEach((b, i) => { b.type = others[i % 3]; b.army = F.army(); b.army[b.type][0] = 12; });
     F.log('You lead the ' + F.SPECIES[type].name + '. ' + h.name + ' will command your first party.', 'me');
+    F.emit('pick', type);
   };
 
   /* ---------- buildings and growth ---------- */
@@ -189,7 +199,7 @@
   F.BORDER = ['barracks', 'houses', 'walls', 'towers', 'totem', 'training', 'forge', 'alchemy', 'tavern', 'market', 'lookout', 'academy', 'shrine'];
   F.bCost = function (k) {
     const d = F.BLD[k], L = S.b[k];
-    return { gold: Math.round(d.g0 * Math.pow(d.gr, L) * (1 - 0.1 * F.sk('builder'))), mat: d.mat, g: Math.min(4, Math.floor(L / 2)), n: 15 + 10 * (L % 2), max: Math.min(d.max || 99, 2 * S.b.hall) };
+    return { gold: Math.round(d.g0 * Math.pow(d.gr, L) * (1 - 0.1 * F.sk('builder')) * F.mul('buildCost')), mat: d.mat, g: Math.min(4, Math.floor(L / 2)), n: 15 + 10 * (L % 2), max: Math.min(d.max || 99, 2 * S.b.hall) };
   };
   F.canBuild = k => { const c = F.bCost(k); return S.b[k] < c.max && S.gold >= c.gold && S.mats[c.mat][c.g] >= c.n; };
   F.build = function (k) {
@@ -198,7 +208,7 @@
     if (S.gold < c.gold || S.mats[c.mat][c.g] < c.n) return 'Not enough resources.';
     S.gold -= c.gold; S.mats[c.mat][c.g] -= c.n; S.b[k]++;
     if (k === 'lookout') F.revealHome();
-    F.ev('built', k); return null;
+    F.fire('built', k); return null;
   };
   F.RANKG = [0, 200, 1500, 12000, 90000, 600000, 4000000];
   F.RENREQ = [0, 0, 0, 25, 80, 200, 450];
@@ -206,20 +216,20 @@
   F.canGrow = function () {
     if (S.b.hall >= 7) return false;
     const q = F.growReq();
-    return S.gold >= q.gold && F.MATS.every(m => S.mats[m][q.g] >= q.n) && S.stats.maxLair >= q.lair && S.renown >= q.renown;
+    return S.gold >= q.gold && F.MATS.every(m => S.mats[m][q.g] >= q.n) && S.stats.maxLair >= q.lair && S.renown >= q.renown && F.gateList('grow').every(g => g.ok);
   };
   F.grow = function () {
     if (!F.canGrow()) return 'Requirements not met.';
     const q = F.growReq(); S.gold -= q.gold; for (const m of F.MATS) S.mats[m][q.g] -= q.n;
     S.b.hall++;
     const h = ent('h0'); reveal(h.x + 0.5, h.y + 0.5, F.visionR());
-    F.ev('grow', rankReached('p', S.b.hall)); return null;
+    F.fire('grow', rankReached('p', S.b.hall)); return null;
   };
   function rankReached(who, r) {
     const place = S.firsts[r] = (S.firsts[r] || 0) + 1;
     const ren = Math.max(1, Math.round(12 * r / place));
     let loot = null;
-    if (who === 'p') { S.renown += ren; if (place === 1) loot = F.chest(Math.min(5, r - 1)); }
+    if (who === 'p') { F.gainRenown(ren); if (place === 1) loot = F.chest(Math.min(5, r - 1)); }
     else { const b = bot(who); b.renown += ren; if (place === 1) b.gold += F.LAIRPOW[Math.min(5, r - 1)] * 2; }
     F.log((who === 'p' ? 'You are' : F.bn(bot(who)) + ' is') + ' ' + ord(place) + ' to grow to a ' + F.RANKS[r] + '. +' + ren + ' renown.', who === 'p' ? 'me' : 'rival');
     if (who === 'p' && place === 1 && r >= 2) say(S.bots[Math.floor(rnd() * S.bots.length)], 'first');
@@ -234,7 +244,7 @@
     const y = Math.floor(n * (1 + 0.2 * F.sk('refine')) + rnd() * 0.999); S.mats[m][g] -= n * 3; S.mats[m][g + 1] += y; return y;
   };
   F.trend = g => 1 + 0.25 * Math.sin(S.clock / 41 + (g === 'potion' ? 2 : 0));
-  F.price = (g, t) => F.GOODS[g].price[t] * S.sat[g] * F.trend(g) * (1 + 0.06 * S.b.market) * (1 + 0.08 * F.sk('trade')) * (S.day >= 8 ? 0.85 : 1);
+  F.price = (g, t) => F.GOODS[g].price[t] * S.sat[g] * F.trend(g) * (1 + 0.06 * S.b.market) * (1 + 0.08 * F.sk('trade')) * F.mul('price') * (S.day >= 8 ? 0.85 : 1);
   F.goodsValue = g => { let v = 0; for (let t = 0; t < 7; t++) v += Math.floor(S.goods[g][t]) * F.price(g, t); return v; };
   F.fuseGoods = function (g) {
     let made = 0;
@@ -249,13 +259,13 @@
       const v = n * F.price(g, t); total += v; S.goods[g][t] -= n;
       S.sat[g] = Math.max(0.35, S.sat[g] - v / depth);
     }
-    S.gold += total; S.stats.sold += total; return total;
+    S.gold += total; S.stats.sold += total; if (total > 0) F.emit('sold', { g, gold: total }); return total;
   };
 
   /* ---------- chests ---------- */
   F.chest = function (tier, goldMult) {
     const out = [];
-    const g = Math.round(F.LAIRPOW[tier] * (0.25 + rnd() * 0.35) * (goldMult || 1) * (1 + 0.2 * F.sk('plunder'))); S.gold += g; out.push(F.fmt(g) + ' gold');
+    const g = Math.round(F.LAIRPOW[tier] * (0.25 + rnd() * 0.35) * (goldMult || 1) * (1 + 0.2 * F.sk('plunder')) * F.mul('chestGold')); S.gold += g; out.push(F.fmt(g) + ' gold');
     const m = F.MATS[Math.floor(rnd() * 3)], gr = Math.min(4, tier), n = 10 + Math.floor(rnd() * 25);
     S.mats[m][gr] += n; out.push(n + ' ' + F.MATNAME[m] + ' ' + F.ROM[gr]);
     const r = rnd();
@@ -269,11 +279,12 @@
     } else if (r < 0.72) {
       const rl = F.addRelic(null, Math.min(4, Math.floor(tier * 0.8))); out.push('Relic: ' + F.relicName(rl));
     }
+    F.emit('chest', { tier, out });   // modules may add loot lines to out
     return out;
   };
 
   /* ---------- parties ---------- */
-  F.pSpeed = hero => (1 + 0.15 * F.sk('march')) * (1 + 0.12 * F.relicVal(hero, 'boots'));
+  F.pSpeed = hero => (1 + 0.15 * F.sk('march')) * (1 + 0.12 * F.relicVal(hero, 'boots')) * F.mul('speed');
   F.partySpeed = (army, hero) => 1.3 * (hero && hero.trait === 'pathfinder' ? 1.5 : 1) * (1 + 0.4 * (F.share(army).flyer || 0));
   function cachedPath(from, to) {
     const key = from + '>' + to;
@@ -290,11 +301,15 @@
     if (e.kind === 'hold') { if (e.owner === 'p') return { army: S.troops, mult: F.dMult() }; const b = bot(e.owner); return { army: b.army, mult: F.bDef(b) }; }
     return { army: st.army, mult: 1 };
   };
+  // Every battle that involves the player passes through here. Modules may change c.am (attack multiplier) and c.dm (defense multiplier).
+  // c.side: 'attack' (your party), 'defend' (a rival attacks Fusehold), 'siege' (a horde). c.preview is true for odds shown before sending.
+  function bctx(side, kind, e, party, hero, am, dm, preview) { return F.emit('battleCalc', { side, kind, e, party, hero, am, dm, preview: !!preview }); }
   F.predict = function (id, frac, heroId) {
     const hero = S.heroes.find(h => h.id === heroId);
     const part = F.take(F.cloneArmy(S.troops), frac), tg = F.targetArmy(id);
-    const A = F.effPow(part, tg.army, F.pMult() * F.heroMult(hero) * (W.byId[id].kind === 'hold' ? 1 + 0.3 * F.sk('warlord') : 1), tactBonus(hero));
-    const D = F.effPow(tg.army, part, tg.mult);
+    const c = bctx('attack', W.byId[id].kind, W.byId[id], { army: part, owner: 'p' }, hero, F.pMult() * F.heroMult(hero) * (W.byId[id].kind === 'hold' ? 1 + 0.3 * F.sk('warlord') : 1), tg.mult, true);
+    const A = F.effPow(part, tg.army, c.am, tactBonus(hero));
+    const D = F.effPow(tg.army, part, c.dm);
     return { A, D, ratio: D > 0 ? A / D : 99, n: F.count(part), eta: F.pathTime(cachedPath('h0', id), F.partySpeed(part, hero) * F.pSpeed(hero)) };
   };
   F.send = function (id, heroId, frac) {
@@ -357,9 +372,10 @@
     turnBack(p); return false;
   }
   function fightLair(p, e, st) {
-    if (st.cd > 0) { if (p.owner === 'p') F.ev('toast', e.name + ' was already cleared. Your party turns back.'); return; }
-    const before = F.count(p.army), ep = F.pow(st.army);
-    const r = F.battle(p.army, attMult(p), st.army, 1, rnd, tactOf(p));
+    if (st.cd > 0) { if (p.owner === 'p') F.fire('toast', e.name + ' was already cleared. Your party turns back.'); return; }
+    const before = F.count(p.army), ep = F.pow(st.army), snap = p.owner === 'p' ? { att: F.cloneArmy(p.army), def: F.cloneArmy(st.army) } : null;
+    const c = p.owner === 'p' ? bctx('attack', 'lair', e, p, F.heroOf(p), attMult(p), 1) : { am: attMult(p), dm: 1 };
+    const r = F.battle(p.army, c.am, st.army, c.dm, rnd, tactOf(p));
     F.loss(p.army, r.aL, rnd);
     if (p.owner === 'p') { heroXp(p, ep); lordXp(ep * 0.3); }
     if (r.win) {
@@ -370,9 +386,10 @@
         S.stats.lairs++; S.stats.maxLair = Math.max(S.stats.maxLair, e.tier);
         const h = F.heroOf(p);
         const loot = F.chest(e.tier, (h && h.trait === 'plunderer' ? 1.6 : 1) * (1 + 0.15 * F.relicVal(h, 'banner')));
-        if (first) { S.renown += e.tier + 1; loot.push('+' + (e.tier + 1) + ' renown for the first clear'); }
+        if (first) { F.gainRenown(e.tier + 1); loot.push('+' + (e.tier + 1) + ' renown for the first clear'); }
         F.log('Your party cleared ' + e.name + '.', 'me');
-        F.ev('report', { win: true, title: e.name + ' cleared', r, lost: before - F.count(p.army), sent: before, loot });
+        F.emit('lairCleared', { e, first, loot, hero: h, party: p });   // modules may add loot lines
+        F.fire('report', { kind: 'lair', e, snap, win: true, title: e.name + ' cleared', r, lost: before - F.count(p.army), sent: before, loot });
       } else {
         const b = bot(p.owner); b.gold += F.LAIRPOW[e.tier] * 0.4; b.maxLair = Math.max(b.maxLair, e.tier);
         if (first) b.renown += e.tier + 1;
@@ -380,13 +397,14 @@
       }
     } else {
       F.loss(st.army, r.dL, rnd);
-      if (p.owner === 'p') F.ev('report', { win: false, title: 'Driven back from ' + e.name, r, lost: before - F.count(p.army), sent: before, loot: [] });
+      if (p.owner === 'p') F.fire('report', { kind: 'lair', e, snap, win: false, title: 'Driven back from ' + e.name, r, lost: before - F.count(p.army), sent: before, loot: [] });
     }
   }
   function fightNode(p, e, st) {
     if (st.owner === p.owner) return;
-    const before = F.count(p.army), ep = F.pow(st.army), prev = st.owner;
-    const r = F.battle(p.army, attMult(p), st.army, 1, rnd, tactOf(p));
+    const before = F.count(p.army), ep = F.pow(st.army), prev = st.owner, snap = p.owner === 'p' ? { att: F.cloneArmy(p.army), def: F.cloneArmy(st.army) } : null;
+    const c = p.owner === 'p' ? bctx('attack', 'node', e, p, F.heroOf(p), attMult(p), 1) : { am: attMult(p), dm: 1 };
+    const r = F.battle(p.army, c.am, st.army, c.dm, rnd, tactOf(p));
     F.loss(p.army, r.aL, rnd);
     if (p.owner === 'p') { heroXp(p, ep); lordXp(ep * 0.3); }
     if (r.win) {
@@ -395,76 +413,86 @@
       if (p.owner === 'p') {
         S.stats.nodes++;
         F.log('You captured the ' + e.name + (prev && prev !== 'm' ? ' from ' + F.ownerName(prev) : '') + '.', 'me');
-        F.ev('report', { win: true, title: e.name + ' captured', r, lost: before - F.count(p.army), sent: before, loot: ['It now yields ' + (e.res === 'gold' ? (F.nodeRate(e) * 3 * 60).toFixed(0) + ' gold' : (F.nodeRate(e) * 60).toFixed(0) + ' ' + F.MATNAME[e.res] + ' I') + ' a minute'] });
+        F.emit('nodeCaptured', { e, prev });
+        F.fire('report', { kind: 'node', e, snap, win: true, title: e.name + ' captured', r, lost: before - F.count(p.army), sent: before, loot: ['It now yields ' + (e.res === 'gold' ? (F.nodeRate(e) * 3 * 60).toFixed(0) + ' gold' : (F.nodeRate(e) * 60).toFixed(0) + ' ' + F.MATNAME[e.res] + ' I') + ' a minute'] });
         if (prev && prev !== 'p') say(bot(prev), 'beaten');
       } else {
-        if (prev === 'p') { F.log(F.ownerName(p.owner) + ' took your ' + e.name + '.', 'warn'); F.ev('toast', F.ownerName(p.owner) + ' took your ' + e.name); }
+        if (prev === 'p') { F.emit('nodeLost', { e, by: p.owner }); F.log(F.ownerName(p.owner) + ' took your ' + e.name + '.', 'warn'); F.fire('toast', F.ownerName(p.owner) + ' took your ' + e.name); }
         else if (F.seen(e.x, e.y)) F.log(F.ownerName(p.owner) + ' captured a ' + e.name + '.', 'rival');
       }
     } else {
       F.loss(st.army, r.dL, rnd);
-      if (p.owner === 'p') F.ev('report', { win: false, title: 'Repelled at the ' + e.name, r, lost: before - F.count(p.army), sent: before, loot: [] });
+      if (p.owner === 'p') F.fire('report', { kind: 'node', e, snap, win: false, title: 'Repelled at the ' + e.name, r, lost: before - F.count(p.army), sent: before, loot: [] });
     }
   }
   function fightHold(p, e) {
     const dOwner = e.owner; if (dOwner === p.owner) return;
     const defB = dOwner === 'p' ? null : bot(dOwner);
     const defArmy = defB ? defB.army : S.troops, dm = defB ? F.bDef(defB) : F.dMult();
-    const before = F.count(p.army), defBefore = F.count(defArmy);
-    const r = F.battle(p.army, attMult(p) * (p.owner === 'p' ? 1 + 0.3 * F.sk('warlord') : 1), defArmy, dm, rnd, tactOf(p));
+    const before = F.count(p.army), defBefore = F.count(defArmy), mine = p.owner === 'p' || dOwner === 'p', snap = mine ? { att: F.cloneArmy(p.army), def: F.cloneArmy(defArmy) } : null;
+    const c = mine ? bctx(p.owner === 'p' ? 'attack' : 'defend', 'hold', e, p, F.heroOf(p), attMult(p) * (p.owner === 'p' ? 1 + 0.3 * F.sk('warlord') : 1), dm) : { am: attMult(p), dm };
+    const r = F.battle(p.army, c.am, defArmy, c.dm, rnd, tactOf(p));
     F.loss(p.army, r.aL, rnd); F.loss(defArmy, Math.min(0.6, r.dL), rnd);
     let take = 0;
     if (r.win) {
       if (defB) { take = defB.gold * 0.2; defB.gold -= take; defB.shield = F.DAY; } else { take = S.gold * 0.2; S.gold -= take; S.shield = F.DAY; }
       const ren = 3 + 2 * (defB ? defB.rank : S.b.hall);
-      if (p.owner === 'p') { take *= 1 + 0.2 * F.sk('plunder'); S.gold += take; S.renown += ren; S.stats.rivalWins++; S.stats.sacks++; } else { const ab = bot(p.owner); ab.gold += take; ab.renown += ren; }
+      if (p.owner === 'p') { take *= 1 + 0.2 * F.sk('plunder'); S.gold += take; F.gainRenown(ren); S.stats.rivalWins++; S.stats.sacks++; F.emit('holdSacked', { e, bot: defB, take }); } else { const ab = bot(p.owner); ab.gold += take; ab.renown += ren; }
     }
     if (p.owner === 'p') {
       heroXp(p, F.pow(defArmy)); lordXp(F.pow(defArmy) * 0.3);
       F.log(r.win ? 'You sacked ' + e.name + ' and took ' + F.fmt(take) + ' gold.' : 'Your attack on ' + e.name + ' failed.', 'me');
-      F.ev('report', { win: r.win, title: r.win ? e.name + ' sacked' : 'Your attack on ' + e.name + ' failed', r, lost: before - F.count(p.army), sent: before, loot: r.win ? [F.fmt(take) + ' gold', '+' + (3 + 2 * defB.rank) + ' renown', 'Defenders lost ' + F.fmt(defBefore - F.count(defArmy)) + ' troops'] : ['Defenders lost ' + F.fmt(defBefore - F.count(defArmy)) + ' troops'] });
+      F.fire('report', { kind: 'hold', e, snap, win: r.win, title: r.win ? e.name + ' sacked' : 'Your attack on ' + e.name + ' failed', r, lost: before - F.count(p.army), sent: before, loot: r.win ? [F.fmt(take) + ' gold', '+' + (3 + 2 * defB.rank) + ' renown', 'Defenders lost ' + F.fmt(defBefore - F.count(defArmy)) + ' troops'] : ['Defenders lost ' + F.fmt(defBefore - F.count(defArmy)) + ' troops'] });
       say(defB, r.win ? 'beaten' : 'won');
     } else if (dOwner === 'p') {
       const ab = bot(p.owner);
       F.log(r.win ? F.bn(ab) + ' broke into Fusehold and took ' + F.fmt(take) + ' gold.' : 'Fusehold threw back ' + F.bn(ab) + '.', r.win ? 'warn' : 'me');
-      if (!r.win) { S.renown += 2 + ab.rank; S.stats.rivalWins++; }
-      F.ev('defend', { attacker: F.bn(ab), win: !r.win, r, lost: defBefore - F.count(defArmy), take, ren: 2 + ab.rank });
+      if (!r.win) { F.gainRenown(2 + ab.rank); S.stats.rivalWins++; }
+      F.fire('defend', { bot: ab, snap, attacker: F.bn(ab), win: !r.win, r, lost: defBefore - F.count(defArmy), take, ren: 2 + ab.rank });
       say(ab, r.win ? 'won' : 'beaten');
     } else if (F.seen(e.x, e.y) || rnd() < 0.4) {
       F.log(F.bn(bot(p.owner)) + (r.win ? ' sacked ' : ' failed to take ') + e.name + '.', 'rival');
     }
   }
   function siege(p) {
-    const before = F.count(S.troops);
-    const r = F.battle(p.army, 1, S.troops, F.dMult(), rnd);
+    const before = F.count(S.troops), snap = { att: F.cloneArmy(p.army), def: F.cloneArmy(S.troops) };
+    const c = bctx('siege', 'hold', ent('h0'), p, null, p.am || 1, F.dMult());
+    const r = F.battle(p.army, c.am, S.troops, c.dm, rnd);
     const dr = r.ratio > 0 ? 1 / r.ratio : 99;
     S.stats.sieges++;
     if (!r.win) {
       const grade = dr >= 3 ? 'S' : dr >= 2 ? 'A' : dr >= 1.3 ? 'B' : 'C', m = { S: 3, A: 2, B: 1.4, C: 1 }[grade];
       F.loss(S.troops, r.dL * 0.5, rnd);
-      const g = p.E * 4 * m * (1 + 0.3 * F.sk('siegecraft')), ren = { S: 6, A: 4, B: 2, C: 1 }[grade] + F.sk('bastion');
-      S.gold += g; S.renown += ren; if (grade === 'S' || grade === 'A') S.stats.gradeA++; if (grade === 'S') S.stats.gradeS++; S.stats.repelled++;
+      const g = p.E * 4 * m * (1 + 0.3 * F.sk('siegecraft')) * F.mul('siegeReward'), ren = { S: 6, A: 4, B: 2, C: 1 }[grade] + F.sk('bastion');
+      S.gold += g; F.gainRenown(ren); if (grade === 'S' || grade === 'A') S.stats.gradeA++; if (grade === 'S') S.stats.gradeS++; S.stats.repelled++;
       lordXp(F.pow(p.army) * 0.5);
       const loot = [F.fmt(g) + ' gold', '+' + ren + ' renown'];
       if (grade === 'S') loot.push(...F.chest(Math.min(5, Math.floor(S.day / 6))));
       F.log('Day ' + S.day + ' siege repelled with grade ' + grade + '.', 'me');
-      F.ev('siege', { win: true, grade, dr, E: r.A, D: r.D, lost: before - F.count(S.troops), loot });
+      F.emit('siegeWon', { party: p, grade, loot });   // modules may add loot lines
+      F.fire('siege', { party: p, snap, r, win: true, grade, dr, E: r.A, D: r.D, lost: before - F.count(S.troops), loot });
     } else {
       F.loss(S.troops, Math.min(0.35, r.dL) * (F.sk('bastion') ? 0.5 : 1), rnd);
       const g = S.gold * 0.15 * (F.sk('bastion') ? 0.5 : 1); S.gold -= g;
       F.log('The day ' + S.day + ' horde breached Fusehold.', 'warn');
-      F.ev('siege', { win: false, dr, E: r.A, D: r.D, lost: before - F.count(S.troops), loot: ['Lost ' + F.fmt(g) + ' gold'] });
+      F.fire('siege', { party: p, snap, r, win: false, dr, E: r.A, D: r.D, lost: before - F.count(S.troops), loot: ['Lost ' + F.fmt(g) + ' gold'] });
     }
   }
-  function spawnHorde() {
-    const home = ent('h0'), type = F.siegeType(S.day), E = F.siegeStr(S.day);
+  // opts: { mult, type, name, boss, am } . Returns the horde party. Modules may change it in the 'hordeSpawn' event (army, name, am, traits).
+  function spawnHorde(opts) {
+    opts = opts || {};
+    const home = ent('h0'), type = opts.type || F.siegeType(S.day), E = F.siegeStr(S.day) * (opts.mult || 1);
     const near = W.coast.filter(c => { const d = Math.hypot(c.x - home.x, c.y - home.y); return d > 7 && d < 18; });
     const list = near.length ? near : W.coast, c = list[Math.floor(rnd() * list.length)];
     let path = F.findPath(W, c.x, c.y, home.x, home.y);
     if (path.length > 20) path = path.slice(path.length - 20);
-    S.parties.push({ id: S.nextId++, owner: 'm', army: F.monsterArmy(type, E, rnd), hero: null, path, seg: 0, u: 0, x: path[0].x, y: path[0].y, from: null, target: 'h0', mode: 'go', speed: 1.3, E, type });
-    F.log('A ' + F.SPECIES[type].role.toLowerCase() + ' horde comes ashore and marches on Fusehold.', 'warn');
+    const p = { id: S.nextId++, owner: 'm', army: F.monsterArmy(type, E, rnd), hero: null, path, seg: 0, u: 0, x: path[0].x, y: path[0].y, from: null, target: 'h0', mode: 'go', speed: 1.3, E, type, name: opts.name || null, boss: !!opts.boss, am: opts.am || 1, traits: [] };
+    S.parties.push(p);
+    F.emit('hordeSpawn', p);
+    F.log(p.name ? p.name + ' comes ashore and marches on Fusehold.' : 'A ' + F.SPECIES[type].role.toLowerCase() + ' horde comes ashore and marches on Fusehold.', 'warn');
+    return p;
   }
+  F.spawnHorde = spawnHorde;
 
   /* ---------- rival lords ---------- */
   const CHAT = {
@@ -486,7 +514,7 @@
   }
   function botIncome(b, dt) {
     const P = F.PERS[b.pers];
-    let inc = (4 + 4 * b.rank + 0.15 * Math.pow(F.pow(b.army) * F.bMult(b), 0.72)) * P.inc;
+    let inc = (4 + 4 * b.rank + 0.15 * Math.pow(F.pow(b.army) * F.bMult(b), 0.72)) * P.inc * F.mul('botIncome');
     for (const e of W.nodes) if (S.ent[e.id].owner === b.id) inc += F.nodeRate(e) * (e.res === 'gold' ? 3 : 1.5);
     b.gold += inc * dt;
   }
@@ -537,7 +565,7 @@
     if (!best) return;
     const army = F.take(b.army, send); b.out++;
     makeParty(b.id, army, b.hold, best.id, null);
-    if (best.id === 'h0') { F.log(F.bn(b) + ' marches on Fusehold!', 'warn'); say(b, 'threat'); F.ev('incoming', b); }
+    if (best.id === 'h0') { F.log(F.bn(b) + ' marches on Fusehold!', 'warn'); say(b, 'threat'); F.fire('incoming', b); }
   }
   function botSieges() {
     for (const b of S.bots) {
@@ -570,7 +598,7 @@
   ];
   F.quest = () => F.QUESTS[S.quest] || null;
   F.questDone = () => { const q = F.quest(); return !!q && q.prog() >= q.need; };
-  F.claim = function () { if (!F.questDone()) return; const q = F.quest(); S.gold += q.gold; S.quest++; F.ev('toast', 'Goal complete: +' + F.fmt(q.gold) + ' gold'); };
+  F.claim = function () { if (!F.questDone()) return; const q = F.quest(); S.gold += q.gold; S.quest++; F.emit('questClaim', q); F.fire('toast', 'Goal complete: +' + F.fmt(q.gold) + ' gold'); };
 
   F.standings = function () {
     const rows = [{ who: 'p', name: 'You', hold: 'Fusehold', rank: S.b.hall, renown: S.renown, power: F.power(), color: '#f2c14e' }]
@@ -587,8 +615,9 @@
     if (S.day === F.PROTECT + 1) F.log('The wards have fallen. Hordes and rival lords can now reach every hold.', 'warn');
     if (S.day > F.PROTECT) { spawnHorde(); botSieges(); }
     F.lordDawn();
+    F.emit('dawn', S.day);
     if (S.day === 8) F.log('Rival forges copy your goods. Market prices drop 15%.', 'sys');
-    if (S.day === F.LAST + 1 && !S.ended) { S.ended = true; F.ev('end', F.standings()); }
+    if (S.day === F.LAST + 1 && !S.ended) { S.ended = true; F.fire('end', F.standings()); }
   }
   F.tick = function (dt) {
     if (!S || !S.starter || F.paused) return;
@@ -596,7 +625,7 @@
     const hunt = F.huntRate() * dt; S.gold += hunt; lordXp(hunt * 0.6);
     F.lordTick(dt);
     for (const e of W.nodes) if (S.ent[e.id].owner === 'p') {
-      const y = F.nodeRate(e) * dt * (1 + 0.3 * F.sk('prospect')); if (e.res === 'gold') S.gold += y * 3; else S.mats[e.res][0] += y;
+      const y = F.nodeRate(e) * dt * (1 + 0.3 * F.sk('prospect')) * F.mul('nodeYield'); if (e.res === 'gold') S.gold += y * 3; else S.mats[e.res][0] += y;
     }
     S.goods.blade[0] += F.workRate('forge') * dt; S.goods.potion[0] += F.workRate('alchemy') * dt;
     for (const g in S.sat) S.sat[g] = Math.min(1, S.sat[g] + dt * 0.004 * (1 + 0.3 * S.b.market));
@@ -608,6 +637,7 @@
       if (move(p, dt)) { if (arrive(p)) S.parties.splice(S.parties.indexOf(p), 1); }
       else if (p.owner === 'p') reveal(p.x, p.y, 2);
     }
+    F.emit('tick', dt);
     if (S.t >= F.DAY) newDay();
   };
 })(FH);

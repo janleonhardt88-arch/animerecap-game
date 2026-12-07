@@ -2,6 +2,56 @@
 /* Fusehold core: game data, random numbers, armies and battle math. No DOM. */
 var FH = {};
 (function (F) {
+  /* ---------- module API: events, modifiers, saved module state, UI registries ---------- */
+  // Events. Handlers never break the game: errors are caught and logged.
+  const handlers = {};
+  F.on = function (name, fn) { (handlers[name] = handlers[name] || []).push(fn); };
+  F.emit = function (name, data) {
+    const L = handlers[name]; if (!L) return data;
+    for (const fn of L) { try { fn(data); } catch (err) { if (typeof console !== 'undefined') console.error('[' + name + ']', err); } }
+    return data;
+  };
+  // Modifiers. F.mod(key, fn) registers a multiplier, F.bonus(key, fn) an additive bonus. The sim reads F.mul(key) and F.sum(key).
+  const mods = {}, adds = {};
+  F.mod = function (key, fn) { (mods[key] = mods[key] || []).push(fn); };
+  F.bonus = function (key, fn) { (adds[key] = adds[key] || []).push(fn); };
+  F.mul = function (key) { const L = mods[key]; if (!L) return 1; let m = 1; for (const fn of L) { try { const v = fn(); if (isFinite(v) && v > 0) m *= v; } catch (err) { /* ignore a broken modifier */ } } return m; };
+  F.sum = function (key) { const L = adds[key]; if (!L) return 0; let s = 0; for (const fn of L) { try { const v = fn(); if (isFinite(v)) s += v; } catch (err) { /* ignore */ } } return s; };
+  // Saved per-module state lives in S.x[name]. F.ext(name, init) makes sure it exists on new game and load.
+  F.exts = {};
+  F.ext = function (name, init) { F.exts[name] = init; };
+  // Gates: extra requirements, for example F.gate('grow', () => ({ ok: bool, label: 'text' })) or return null for none.
+  F.gates = {};
+  F.gate = function (kind, fn) { (F.gates[kind] = F.gates[kind] || []).push(fn); };
+  F.gateList = function (kind) { const out = []; for (const fn of F.gates[kind] || []) { try { const g = fn(); if (g) out.push(g); } catch (err) { /* ignore */ } } return out; };
+  // UI registries. Modules register at load time, ui.js fills in the real functions later. In Node these stay harmless stubs.
+  const noop = function () {};
+  F.ui = {
+    subs: [], sections: [], acts: {}, badges: [], mapLayers: [], screenLayers: [], startSections: [], strips: [], sheets: [],
+    sub(tab, id, label, fn, opts) { F.ui.subs.push(Object.assign({ tab, id, label, fn }, opts || {})); },   // opts: { order, badge: () => bool }
+    section(tab, sub, fn, order) { F.ui.sections.push({ tab, sub, fn, order: order || 0 }); },
+    act(name, fn) { F.ui.acts[name] = fn; },
+    badge(tab, fn) { F.ui.badges.push({ tab, fn }); },
+    mapLayer(fn) { F.ui.mapLayers.push(fn); },
+    screenLayer(fn) { F.ui.screenLayers.push(fn); },
+    startSection(fn) { F.ui.startSections.push(fn); },
+    strip(fn) { F.ui.strips.push(fn); },          // html line under the HUD
+    sheet(fn) { F.ui.sheets.push(fn); },          // fn(entity, entityState) -> html added to the map sheet of a selected place
+    toast: noop, modal: noop, next: noop, overlay: noop, overlayClose: noop, sfx: noop, render: noop, goto: noop, focus: noop, newGame: noop, save: noop,
+    esc: s => String(s), svg: () => '', tiers: () => '', chip: () => '', dis: () => '', secs: s => Math.ceil(s) + 's', tab: () => 'map', curSub: () => null, selected: () => null
+  };
+  // The cast. Portrait ids are shared by the story, the chat and the portrait painter.
+  F.CAST = {
+    lord: { name: 'You', role: 'Lord of Fusehold' },
+    lt: { name: 'Kaya', role: 'Your first soldier and lieutenant' },
+    brann: { name: 'Brann', role: 'Loud second-in-command' },
+    henk: { name: 'Old Henk', role: 'Steward and master craftsman' },
+    arbiter: { name: 'The Arbiter', role: 'Voice of the Trial' },
+    quillon: { name: 'Madam Quillon', role: 'Auctioneer of the Exchange' },
+    prophet: { name: 'The Tide Prophet', role: 'High priest of the hordes' },
+    b0: { name: 'Vesna Orl', role: 'Raider lady' }, b1: { name: 'Tadeo Kress', role: 'Flamboyant merchant baron' },
+    b2: { name: 'Imre Vask', role: 'Old-money heir, polite and dangerous' }, b3: { name: 'Lio Marrow', role: 'Fortress countess' }, b4: { name: 'Osk Bellan', role: 'Opportunist warden' }
+  };
   F.TIERS = ['Common', 'Uncommon', 'Rare', 'Superior', 'Epic', 'Legendary', 'Mythic'];
   F.TCOL = ['#a4adb3', '#62c370', '#4b9ff2', '#ad74ec', '#f39043', '#ec5453', '#f4d04f'];
   F.NEED = [2, 3, 4, 5, 6, 7];               // units of tier i fused into one of tier i+1

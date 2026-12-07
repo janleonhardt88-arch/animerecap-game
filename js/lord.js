@@ -41,7 +41,7 @@
   F.sk = id => { const S = st(); return (S && S.sk && S.sk[id]) || 0; };
   F.spSpent = () => { const S = st(); let n = 0; for (const k in S.sk) n += S.sk[k]; return n; };
   F.spBranch = br => F.SKILLS[br].nodes.reduce((a, n) => a + F.sk(n.id), 0);
-  F.spTotal = () => { const S = st(); return S.lvl + S.bonusSp + S.b.academy; };
+  F.spTotal = () => { const S = st(); return S.lvl + S.bonusSp + S.b.academy + Math.round(F.sum('skillPoints')); };
   F.spFree = () => F.spTotal() - F.spSpent();
   function skNode(id) { for (const br of F.SKBR) { const i = F.SKILLS[br].nodes.findIndex(n => n.id === id); if (i >= 0) return { br, i, n: F.SKILLS[br].nodes[i] }; } return null; }
   F.skOpen = id => { const f = skNode(id); return !!f && F.spBranch(f.br) >= F.SKNEED[f.i]; };
@@ -53,7 +53,7 @@
     if (F.sk(id) >= f.n.max) return 'Already at the top rank.';
     S.sk[id] = F.sk(id) + 1;
     if (id === 'watch') F.revealHome();
-    F.ev('toast', f.n.name + ' rank ' + S.sk[id]);
+    F.fire('toast', f.n.name + ' rank ' + S.sk[id]);
     return null;
   };
   F.respecCost = () => Math.round(60 * Math.pow(st().lvl, 2));
@@ -122,9 +122,9 @@
   function checkFeats() {
     const S = st();
     for (const f of F.FEATS) if (!S.feats[f.id] && f.ok(S)) {
-      S.feats[f.id] = S.day; S.bonusSp++; S.renown += 2;
+      S.feats[f.id] = S.day; S.bonusSp++; F.gainRenown(2);
       F.log('Feat earned: ' + f.name + '. +1 skill point, +2 renown.', 'me');
-      F.ev('feat', f);
+      F.fire('feat', f);
     }
   }
 
@@ -183,7 +183,7 @@
     { id: 'festival', when: S => S.day >= 5, make(S) {
       const g = Math.round(dayGold() * 1.2), ren = 2 + S.b.hall;
       return { title: 'Harvest festival', text: 'Your people want a feast. Lords across the island would hear of it.',
-        choices: [{ label: 'Host it (+' + ren + ' renown)', cost: g, run() { S.gold -= g; S.renown += ren; return '+' + ren + ' renown.'; } },
+        choices: [{ label: 'Host it (+' + ren + ' renown)', cost: g, run() { S.gold -= g; F.gainRenown(ren); return '+' + ren + ' renown.'; } },
           { label: 'Not this year', run: () => 'The people grumble, then go back to work.' }] };
     } },
     { id: 'meteor', when: S => S.day >= 3, make(S) {
@@ -215,7 +215,7 @@
     const e = pool[Math.floor(R() * pool.length)];
     S.lastEv = e.id;
     S.pending = e.make(S);
-    F.ev('event', S.pending);
+    F.fire('event', S.pending);
   }
 
   /* ---------- hooks called from sim.js ---------- */
@@ -231,7 +231,7 @@
   };
   F.lordDawn = function () {
     const S = st();
-    if (S.b.shrine) { S.renown += S.b.shrine; F.log('Your shrine draws pilgrims. +' + S.b.shrine + ' renown.', 'me'); }
+    if (S.b.shrine) { F.gainRenown(S.b.shrine); F.log('Your shrine draws pilgrims. +' + S.b.shrine + ' renown.', 'me'); }
   };
   // Upgrades a save from v3 (before the lord update).
   F.upgradeSave = function (S) {

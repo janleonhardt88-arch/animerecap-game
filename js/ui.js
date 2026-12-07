@@ -27,6 +27,8 @@
     }
     return h + '</div>';
   }
+  function safe(fn, a, b, c) { try { const r = fn(a, b, c); return r == null ? '' : r; } catch (err) { console.error(err); return ''; } }
+  const subSel = {};
   const chip = (ok, txt) => '<span class="tag ' + (ok ? 'ok' : 'bad') + '">' + txt + '</span>';
   function odds(r) { return r >= 1.6 ? ['Sure win', 'ok'] : r >= 1.15 ? ['Likely win', 'ok'] : r >= 0.9 ? ['Coin flip', 'warn'] : ['Likely defeat', 'bad']; }
 
@@ -35,7 +37,7 @@
     set('hGold', F.fmt(S.gold)); set('hPow', F.fmt(F.power())); set('hArmy', F.troopsTotal() + '/' + F.cap()); set('hRen', F.fmt(S.renown));
     set('hDay', 'Day ' + S.day);
     set('hPhase', S.ended ? 'Trial over' : S.day <= F.PROTECT ? 'Warded' : 'Horde at dawn');
-    $('t-lord').classList.toggle('dotted', F.spFree() > 0);
+    for (const t of TABS) $('t-' + t).classList.toggle('dotted', (t === 'lord' && F.spFree() > 0) || F.ui.badges.some(b => b.tab === t && safe(b.fn)) || F.ui.subs.some(x => x.tab === t && x.badge && safe(x.badge)));
     $('hBar').style.width = (S.t / F.DAY * 100).toFixed(1) + '%';
   }
   function strip() {
@@ -52,6 +54,7 @@
       const done = F.questDone();
       h += '<div class="goal' + (done ? ' done' : '') + '"><span class="grow">Goal: ' + q.txt + ' <span class="dim">' + F.fmt(Math.min(q.prog(), q.need)) + '/' + F.fmt(q.need) + ' · +' + F.fmt(q.gold) + ' gold</span></span>' + (done ? '<button class="go sm" data-act="claim">Claim</button>' : '') + '</div>';
     }
+    for (const fn of F.ui.strips) h += safe(fn);
     set('strip', h);
   }
 
@@ -124,7 +127,7 @@
         chip(S.gold >= q.gold, F.fmt(q.gold) + ' gold') +
         F.MATS.map(m => chip(S.mats[m][q.g] >= q.n, q.n + ' ' + F.MATNAME[m] + ' ' + F.ROM[q.g])).join('') +
         chip(S.stats.maxLair >= q.lair, q.lair <= 0 ? 'Clear any lair' : 'Clear a tier ' + (q.lair + 1) + ' lair') +
-        (q.renown ? chip(S.renown >= q.renown, q.renown + ' renown') : '') +
+        (q.renown ? chip(S.renown >= q.renown, q.renown + ' renown') : '') + F.gateList('grow').map(g => chip(g.ok, esc(g.label))).join('') +
         '</div><button class="go" data-act="grow"' + dis(!F.canGrow()) + '>Grow the hold</button>';
       if (S.b.hall >= 1) h += '<p class="dim">Materials of higher grades come from fusing grade I in the Trade tab, or from chests.</p>';
     } else h += '<p>Your hold is a Kingdom, the highest rank.</p>';
@@ -259,15 +262,25 @@
 
   /* ---------- modals and toasts ---------- */
   const mq = [];
-  function modal(html, noOk) { mq.push({ html, noOk }); F.paused = true; if ($('modal').hidden) showNext(); }
+  function modal(html, noOk, bv) { mq.push({ html, noOk, bv }); F.paused = true; if ($('modal').hidden) showNext(); }
+  function overlay(html) { $('overlay').innerHTML = html; $('overlay').hidden = false; F.paused = true; }
+  function overlayClose() { $('overlay').hidden = true; $('overlay').innerHTML = ''; F.paused = !$('modal').hidden; }
   function showNext() {
     const h = mq.shift();
-    if (!h) { $('modal').hidden = true; F.paused = false; return; }
-    $('modalBody').innerHTML = h.html + (h.noOk ? '' : '<button class="go wide" data-act="ok">Continue</button>');
+    if (F.battleView && F.battleView.stop) safe(F.battleView.stop);
+    if (!h) { $('modal').hidden = true; F.paused = !$('overlay').hidden; return; }
+    $('modalBody').innerHTML = (h.bv && F.battleView ? '<canvas class="bv"></canvas>' : '') + h.html + (h.noOk ? '' : '<button class="go wide" data-act="ok">Continue</button>');
     $('modal').hidden = false; F.paused = true;
+    const cv = $('modalBody').querySelector('canvas.bv');
+    if (cv) safe(() => F.battleView.play(cv, h.bv));
   }
   let toastT = 0;
   function toast(m) { const e = $('toast'); e.textContent = m; e.className = 'show'; clearTimeout(toastT); toastT = setTimeout(() => { e.className = ''; }, 2200); }
+  // Data for the animated battle view: who fought, with what, and how it ended.
+  function bvData(kind, d, attWins, playerSide, attName, defName, attCol, defCol) {
+    if (!d.snap) return null;
+    return { kind, att: d.snap.att, def: d.snap.def, attWins, playerSide, attName, defName, attCol, defCol, aL: d.r ? d.r.aL : 0, dL: d.r ? d.r.dL : 0, A: d.r ? d.r.A : 0, D: d.r ? d.r.D : 0, boss: !!(d.party && d.party.boss), traits: (d.party && d.party.traits) || [], tier: d.e && d.e.tier, lairType: d.e && d.e.type };
+  }
   const lootList = l => l && l.length ? '<ul class="loot"><li>' + l.map(esc).join('</li><li>') + '</li></ul>' : '';
   F.ev = function (type, d) {
     if (type === 'toast') toast(d);
@@ -276,9 +289,9 @@
     else if (type === 'built') sfx('build');
     else if (type === 'fuse') sfx('fuse'), toast('Fusion done: ' + F.fmt(d.made) + ' upgraded');
     else if (type === 'incoming') toast(F.bn(d) + ' is marching on Fusehold');
-    else if (type === 'report') sfx(d.win ? 'win' : 'lose'), modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + esc(d.title) + '</h2><div class="vs"><div><span class="dim">Your party</span><b>' + F.fmt(d.r.A) + '</b></div><div><span class="dim">Enemy</span><b>' + F.fmt(d.r.D) + '</b></div></div><p>' + (d.win ? 'Victory.' : 'Defeat. The survivors march home.') + ' You lost ' + F.fmt(d.lost) + ' of ' + F.fmt(d.sent) + ' troops.</p>' + lootList(d.loot));
-    else if (type === 'siege') sfx(d.win ? 'win' : 'lose'), modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + (d.win ? 'Siege repelled: grade ' + d.grade : 'The horde broke in') + '</h2><div class="vs"><div><span class="dim">Horde</span><b>' + F.fmt(d.E) + '</b></div><div><span class="dim">Your defense</span><b>' + F.fmt(d.D) + '</b></div></div><p>' + (d.win ? 'Your defense was ' + d.dr.toFixed(1) + ' times the horde. Grade S needs 3 times, A needs 2.' : 'Troops on the march do not defend. Keep a strong garrison at home, build walls and towers, and field the people that counters the next horde.') + ' You lost ' + F.fmt(d.lost) + ' troops.</p>' + lootList(d.loot));
-    else if (type === 'defend') modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + (d.win ? 'Fusehold held against ' : 'Fusehold was sacked by ') + esc(d.attacker) + '</h2><div class="vs"><div><span class="dim">Attack</span><b>' + F.fmt(d.r.A) + '</b></div><div><span class="dim">Your defense</span><b>' + F.fmt(d.r.D) + '</b></div></div><p>You lost ' + F.fmt(d.lost) + ' troops.' + (d.win ? ' +' + d.ren + ' renown.' : ' They took ' + F.fmt(d.take) + ' gold. Your hold is shielded for one day.') + '</p>');
+    else if (type === 'report') sfx(d.win ? 'win' : 'lose'), modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + esc(d.title) + '</h2><div class="vs"><div><span class="dim">Your party</span><b>' + F.fmt(d.r.A) + '</b></div><div><span class="dim">Enemy</span><b>' + F.fmt(d.r.D) + '</b></div></div><p>' + (d.win ? 'Victory.' : 'Defeat. The survivors march home.') + ' You lost ' + F.fmt(d.lost) + ' of ' + F.fmt(d.sent) + ' troops.</p>' + lootList(d.loot), false, bvData(d.kind, d, d.win, 'att', 'Your party', d.e ? d.e.name : 'Enemy', '#f2c14e', d.kind === 'hold' && d.e ? F.ownerColor(d.e.owner) : '#d9473f'));
+    else if (type === 'siege') sfx(d.win ? 'win' : 'lose'), modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + (d.win ? 'Siege repelled: grade ' + d.grade : (d.party && d.party.name ? esc(d.party.name) : 'The horde') + ' broke in') + '</h2><div class="vs"><div><span class="dim">Horde</span><b>' + F.fmt(d.E) + '</b></div><div><span class="dim">Your defense</span><b>' + F.fmt(d.D) + '</b></div></div><p>' + (d.win ? 'Your defense was ' + d.dr.toFixed(1) + ' times the horde. Grade S needs 3 times, A needs 2.' : 'Troops on the march do not defend. Keep a strong garrison at home, build walls and towers, and field the people that counters the next horde.') + ' You lost ' + F.fmt(d.lost) + ' troops.</p>' + lootList(d.loot), false, bvData('siege', d, !d.win, 'def', d.party && d.party.name ? d.party.name : 'Horde', 'Fusehold', '#d9473f', '#f2c14e'));
+    else if (type === 'defend') modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + (d.win ? 'Fusehold held against ' : 'Fusehold was sacked by ') + esc(d.attacker) + '</h2><div class="vs"><div><span class="dim">Attack</span><b>' + F.fmt(d.r.A) + '</b></div><div><span class="dim">Your defense</span><b>' + F.fmt(d.r.D) + '</b></div></div><p>You lost ' + F.fmt(d.lost) + ' troops.' + (d.win ? ' +' + d.ren + ' renown.' : ' They took ' + F.fmt(d.take) + ' gold. Your hold is shielded for one day.') + '</p>', false, bvData('defend', d, !d.win, 'def', d.attacker, 'Fusehold', d.bot ? d.bot.color : '#d9473f', '#f2c14e'));
     else if (type === 'grow') sfx('level'), modal('<h2 class="win">Fusehold is now a ' + F.RANKS[d.rank] + '</h2><p>You are ' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][d.place - 1] + ' on the island to reach this rank. +' + d.ren + ' renown.</p><p>Troops +10% power, fusion up to ' + F.TIERS[F.fuseCap()] + ', higher building limits' + (d.rank === 2 ? ', and you can recruit all four peoples' : '') + '.</p>' + (d.loot ? '<p>First-place chest:</p>' + lootList(d.loot) : ''));
     else if (type === 'end') {
       const pos = d.findIndex(r => r.who === 'p') + 1;
@@ -328,10 +341,13 @@
       case 'evc': { const r = F.choose(+v); if (r && r.err) err = r.err; else { showNext(); if (r) toast(r.msg); } break; }
       case 'sound': sound = !sound; try { localStorage.setItem('fusehold-sound', sound ? '1' : '0'); } catch (_) { /* optional */ } if (sound) sfx('coin'); break;
       case 'ok': showNext(); break;
+      case 'sub': { const [t, id] = v.split(','); subSel[t] = id; break; }
+      case 'oclose': overlayClose(); break;
       case 'home': centerHome(); break;
       case 'zin': cam.z *= 1.25; break;
       case 'zout': cam.z /= 1.25; break;
       case 'reset': if (resetArm) { resetArm = false; newGame(); } else resetArm = true; break;
+      default: if (F.ui.acts[k]) { try { const r = F.ui.acts[k](v); if (typeof r === 'string') err = r; } catch (e2) { console.error(e2); } }
     }
     if (err) toast(err);
     render();
@@ -448,9 +464,11 @@
     }
     const sp = selPos();
     if (sp) { c.strokeStyle = '#f2c14e'; c.lineWidth = 2.5 / cam.z; c.beginPath(); c.arc(sp.x, sp.y, 19, 0, TAU); c.stroke(); }
+    for (const fn of F.ui.mapLayers) { c.save(); safe(fn, c, t, { cam, TS, w, h }); c.restore(); }
     c.restore();
     const light = 0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, Math.max(0, S.t / F.DAY)));
     if (light < 0.75) { c.fillStyle = 'rgba(10,16,40,' + (0.5 * (0.75 - light)) + ')'; c.fillRect(0, 0, w, h); }
+    for (const fn of F.ui.screenLayers) { c.save(); safe(fn, c, t, w, h); c.restore(); }
   }
   function drawHold(t) {
     const { w, h, d } = resizeCanvas(holdCv);
@@ -465,27 +483,45 @@
   });
 
   /* ---------- render ---------- */
+  const TABS = ['map', 'hold', 'army', 'lord', 'trade', 'rivals'];
   function showTab() {
-    for (const t of ['map', 'hold', 'army', 'lord', 'trade', 'rivals']) {
+    for (const t of TABS) {
       $('v' + t[0].toUpperCase() + t.slice(1)).hidden = t !== tab;
       $('t-' + t).className = t === tab ? 'on' : '';
     }
   }
+  F.ui.sub('hold', 'hold', 'Hold', vHold, { order: -10 });
+  F.ui.sub('army', 'troops', 'Troops', vArmy, { order: -10 });
+  F.ui.sub('lord', 'skills', 'Skills', vLord, { order: -10 });
+  F.ui.sub('trade', 'market', 'Market', vTrade, { order: -10 });
+  F.ui.sub('rivals', 'rivals', 'Rivals', vRivals, { order: -10 });
+  function subsOf(t) { return F.ui.subs.filter(x => x.tab === t).sort((a, b) => (a.order || 0) - (b.order || 0)); }
+  function panelHTML(t) {
+    const subs = subsOf(t), cur = subs.find(x => x.id === subSel[t]) || subs[0];
+    let h = '';
+    if (subs.length > 1) h += '<div class="seg">' + subs.map(x => '<button class="' + (x === cur ? 'on' : '') + (x.badge && safe(x.badge) ? ' dotted' : '') + '" data-act="sub:' + t + ',' + x.id + '">' + esc(x.label) + '</button>').join('') + '</div>';
+    h += safe(cur.fn);
+    for (const sec of F.ui.sections.filter(x => x.tab === t && (!x.sub || x.sub === cur.id)).sort((a, b) => a.order - b.order)) h += safe(sec.fn);
+    return h;
+  }
+  function sheetExtra() {
+    if (!sel || sel.kind !== 'ent' || comp) return '';
+    const e = W.byId[sel.id]; let h = '';
+    for (const fn of F.ui.sheets) h += safe(fn, e, S.ent[e.id]);
+    return h;
+  }
   function render() {
     if (!S) return;
     hud(); strip();
-    if (tab === 'map') { if (sel) { $('sheet').hidden = false; set('sheet', sheetHTML()); if (!sel) $('sheet').hidden = true; } else $('sheet').hidden = true; }
-    else if (tab === 'hold') set('holdP', vHold());
-    else if (tab === 'army') set('armyP', vArmy());
-    else if (tab === 'trade') set('tradeP', vTrade());
-    else if (tab === 'lord') set('lordP', vLord());
-    else set('rivalsP', vRivals());
+    if (!$('start').hidden) set('startExtra', F.ui.startSections.map(fn => safe(fn)).join(''));
+    if (tab === 'map') { if (sel) { $('sheet').hidden = false; set('sheet', sheetHTML() + sheetExtra()); if (!sel) $('sheet').hidden = true; } else $('sheet').hidden = true; }
+    else set(tab + 'P', panelHTML(tab));
   }
   function save() { try { if (S) localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* storage can be blocked */ } }
   function attach() { S = F.state(); W = F.world(); terrain = F.renderTerrain(W); fogCv = null; F.fogDirty = true; }
   function newGame() {
     F.newGame((Date.now() % 1e9) >>> 0); attach();
-    sel = null; comp = null; tab = 'map'; mq.length = 0; $('modal').hidden = true; F.paused = false;
+    sel = null; comp = null; tab = 'map'; mq.length = 0; $('modal').hidden = true; $('overlay').hidden = true; F.paused = false;
     showTab(); centerHome(); $('start').hidden = false; save();
   }
   function start(data) {
@@ -507,6 +543,11 @@
     render(); requestAnimationFrame(frame);
     document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else last = performance.now(); });
   }
+  Object.assign(F.ui, { toast, modal, next: showNext, overlay, overlayClose, sfx, esc, svg, tiers, chip, secs, dis, render, newGame, save,
+    goto(t, sub) { tab = t; if (sub) subSel[t] = sub; showTab(); render(); },
+    focus(id) { act('focus:' + id); },
+    tab: () => tab, curSub: t => { const subs = subsOf(t || tab); return (subs.find(x => x.id === subSel[t || tab]) || subs[0] || {}).id; },
+    selected: () => sel });
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ S: F.state() }));
   if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});

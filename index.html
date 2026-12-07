@@ -8,6 +8,12 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Sora:wght@400;600&display=swap">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/story.css">
+<link rel="stylesheet" href="css/career.css">
+<link rel="stylesheet" href="css/arcana.css">
+<link rel="stylesheet" href="css/warfare.css">
+<link rel="stylesheet" href="css/exchange.css">
+<link rel="stylesheet" href="css/fx.css">
 </head>
 <body>
 <div id="app">
@@ -41,7 +47,7 @@
     <button id="t-army" data-act="tab:army">Army</button>
     <button id="t-lord" data-act="tab:lord">Lord</button>
     <button id="t-trade" data-act="tab:trade">Trade</button>
-    <button id="t-rivals" data-act="tab:rivals">Rivals</button>
+    <button id="t-rivals" data-act="tab:rivals">World</button>
   </nav>
 </div>
 
@@ -52,6 +58,7 @@
     <p>You wake up as the lord of an empty clearing on a monster-ridden island. Five rival lords landed with you. Your one gift is <b>Fusion</b>: merge weak troops, workers, goods and materials into stronger ones, for free, forever.</p>
     <p class="dim">A ward protects every hold for 3 days. Then a horde attacks each dawn, and rivals may raid you. After 30 days the lord with the most renown wins.</p>
     <p class="dim">Level up to unlock lord skills, collect and fuse relics, answer daily events, and buy pacts with rival lords.</p>
+    <div id="startExtra" class="col0"></div>
     <h2>Choose your people</h2>
     <div class="picks">
       <button data-act="pick:heavy"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></svg><b>Boarguard</b><span>Heavy shield-wall. Beats swift troops, weak to flyers.</span></button>
@@ -62,6 +69,7 @@
     <p class="dim">Your people cost 2 gold each. Others cost 6 and unlock when your hold becomes a Hamlet.</p>
   </div>
 </div>
+<div id="overlay" hidden></div>
 <div id="modal" hidden><div class="panel" id="modalBody"></div></div>
 <div id="toast" role="status"></div>
 
@@ -69,7 +77,15 @@
 <script src="js/world.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/lord.js"></script>
+<script src="js/story.js"></script>
+<script src="js/career.js"></script>
+<script src="js/arcana.js"></script>
+<script src="js/warfare.js"></script>
+<script src="js/exchange.js"></script>
 <script src="js/art.js"></script>
+<script src="js/portraits.js"></script>
+<script src="js/battleview.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/fx.js"></script>
 </body>
 </html>

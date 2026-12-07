@@ -1,7 +1,10 @@
 // Headless balance test: plays 30 days with a scripted player and prints a daily summary.
 // Usage: node tools/sim-test.js [seed] [style]   style: greedy (default) | idle
 const fs = require('fs'), path = require('path'), vm = require('vm');
-for (const f of ['core', 'world', 'sim', 'lord']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+// Loads every script index.html lists, except the ones that need a browser.
+const DOM = ['art', 'portraits', 'battleview', 'ui', 'fx'];
+const order = [...fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').matchAll(/<script src="js\/(\w+)\.js"/g)].map(m => m[1]).filter(f => !DOM.includes(f));
+for (const f of order) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 const F = FH, seed = +(process.argv[2] || 12345), style = process.argv[3] || 'greedy';
 const S = F.newGame(seed), W = F.world();
 F.pick('heavy');
