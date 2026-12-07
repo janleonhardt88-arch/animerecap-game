@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b2330">
+<style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Fusehold</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Sora:wght@400;600&display=swap">
+<style>
+/* Layout: one-screen app. HUD strip, living map of the hold, scrolling command panel, thumb tabs. Single dark look by choice. */
+:root{
+  color-scheme:dark;
+  --night:#11161f; --slate:#1b2330; --slate2:#263142; --line:#34425a;
+  --ink:#e9edf3; --dim:#93a0b4;
+  --fuse:#f2c14e; --fuse-ink:#2a1d00; --ok:#5fbf6a; --bad:#e8605f;
+  --display:"Chakra Petch","Trebuchet MS",sans-serif;
+  --body:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html,body{height:100%}
+body{background:var(--night);color:var(--ink);font-family:var(--body);font-size:14px;overflow:hidden;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation}
+#app{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#hud{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding-block:8px;background:var(--slate)}
+.stat{min-width:0}
+.stat b{display:block;font-family:var(--display);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.stat.gold b{color:var(--fuse)}
+#sceneWrap{position:relative;height:25%;min-height:130px;flex:none}
+#scene{width:100%;height:100%;display:block}
+#dayInfo{position:absolute;left:0;right:0;top:6px;display:flex;justify-content:space-between;font-family:var(--display);font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000}
+#dayBar{position:absolute;left:0;right:0;bottom:0;height:4px;background:#0008}
+#dayBar i{display:block;height:100%;background:var(--fuse);width:0}
+#view{flex:1;min-height:0;overflow-y:auto;padding-block:12px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding-block:8px;background:var(--slate);border-top:1px solid var(--line)}
+#tabs button{font-family:var(--display);font-size:14px;padding:11px 0;border-radius:8px;background:transparent;color:var(--dim);border:1px solid transparent}
+#tabs button.on{color:var(--fuse);border-color:var(--line);background:var(--slate2)}
+h2{font-family:var(--display);font-size:17px;margin:0;text-wrap:balance}
+h3{font-family:var(--display);font-size:14px;margin:0}
+p{margin:0;line-height:1.45}
+.dim{color:var(--dim);font-size:12px}
+.panel{background:var(--slate);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+button{font-family:var(--body);font-size:13px;font-weight:600;color:var(--ink);background:var(--slate2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:40px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--fuse);outline-offset:2px}
+button[disabled]{opacity:.38}
+button.fuse{background:var(--fuse);color:var(--fuse-ink);border-color:var(--fuse);font-family:var(--display);font-size:17px;font-weight:700;padding:14px;width:100%;letter-spacing:.04em}
+button.go{border-color:var(--fuse);color:var(--fuse)}
+.tiers{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.tier{background:var(--night);border-radius:6px;padding:6px 2px;text-align:center;border-bottom:3px solid var(--c)}
+.tier b{display:block;font-family:var(--display);font-size:14px;font-variant-numeric:tabular-nums}
+.tier span{font-size:8.5px;color:var(--dim);letter-spacing:.02em}
+.tier.zero b{color:var(--line)}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.tag.ok{color:var(--ok);border-color:var(--ok)} .tag.bad{color:var(--bad);border-color:var(--bad)}
+.meter{height:6px;border-radius:3px;background:var(--night);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ok)}
+.meter.bad i{background:var(--bad)}
+#modal{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:20;padding:24px}
+#modal .panel{max-width:380px;width:100%;border-color:var(--fuse)}
+#modal ul{margin:0;padding-left:18px;line-height:1.6}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fuse);color:var(--fuse-ink);font-weight:600;padding:8px 14px;border-radius:99px;z-index:15;opacity:0;transition:opacity .25s;pointer-events:none;max-width:86%;text-align:center}
+#toast.show{opacity:1}
+.pick{display:flex;flex-direction:column;gap:10px}
+.pick button{text-align:left;display:flex;flex-direction:column;gap:4px;padding:14px}
+.pick button b{font-family:var(--display);font-size:17px;color:var(--fuse)}
+.pick button span{font-weight:400;color:var(--dim);font-size:12px}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+
+</head>
+<body>
+<div id="app">
+  <header id="hud" class="gut">
+    <div class="stat gold"><b id="hGold">0</b><span>Gold</span></div>
+    <div class="stat"><b id="hPow">0</b><span>Power</span></div>
+    <div class="stat"><b id="hArmy">0/0</b><span>Troops</span></div>
+    <div class="stat"><b id="hLord">1</b><span>Lord level</span></div>
+  </header>
+  <div id="sceneWrap">
+    <canvas id="scene"></canvas>
+    <div id="dayInfo" class="gut"><span id="dDay">Day 1</span><span id="dNext"></span></div>
+    <div id="dayBar"><i id="dFill"></i></div>
+  </div>
+  <main id="view" class="gut"></main>
+  <nav id="tabs" class="gut">
+    <button id="tabArmy" data-act="tab:army">Army</button>
+    <button id="tabTown" data-act="tab:town">Hold</button>
+    <button id="tabHunt" data-act="tab:hunt">Wilds</button>
+    <button id="tabMarket" data-act="tab:market">Market</button>
+  </nav>
+</div>
+<div id="modal" hidden><div class="panel" id="modalBody"></div></div>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const TIERS=['Common','Uncommon','Rare','Superior','Epic','Legendary','Mythic'];
+const TCOL=['#9aa3a8','#5fbf6a','#4a9df0','#a970e8','#f08a3c','#e8504f','#f2cc4d'];
+const NEED=[2,3,4,5,6,7];
+const POW=[1,2.6,10,52,340,2700,25000];
+const SPEC={
+  stag:{name:'Stagfolk',role:'Archers',beats:'boar',blurb:'Antlered archers. They pick apart slow, heavy enemies.'},
+  boar:{name:'Boarguard',role:'Heavy',beats:'fox',blurb:'Tusked shield-bearers. They flatten light, fast enemies.'},
+  fox:{name:'Foxblades',role:'Swift',beats:'stag',blurb:'Quick duelists. They run down archers before they can aim.'}
+};
+const SKEYS=['stag','boar','fox'];
+const ROM=['I','II','III','IV','V','VI'];
+const HOLD=['','Camp','Hamlet','Village','Town','City','Citadel','Kingdom'];
+const CAMPS=[
+  {name:'Bog Imp Warren',req:40},{name:'Thornback Den',req:400},{name:'Frostwing Roost',req:4000},
+  {name:'Stonehide Quarry',req:40000},{name:'Ashgiant Forge',req:350000},{name:'The Hollow Crown',req:3000000}];
+const BLADE=[2,6,20,70,260,1000,4000];
+const DAY=60, PROTECT=3, LAST=30, BASE_COST=3;
+const KEY='fusehold-save-1';
+
+function fresh(){return{gold:300,mats:[0,0,0,0,0,0],units:{stag:[0,0,0,0,0,0,0],boar:[0,0,0,0,0,0,0],fox:[0,0,0,0,0,0,0]},
+  starter:null,town:1,barracks:0,banner:0,tower:0,workshop:0,goods:[0,0,0,0,0,0,0],day:1,t:0,
+  camps:[0,0,0,0,0,0],cd:[0,0,0,0,0,0],xp:0,lvl:1,glory:0,won:false,clock:0}}
+let S=fresh(), tab='army', lastHTML='', resetArm=false;
+const $=id=>document.getElementById(id);
+
+function fmt(n){n=Math.floor(n);if(n<1000)return''+n;const u=['K','M','B','T'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return(n<10?n.toFixed(2):n<100?n.toFixed(1):n.toFixed(0))+u[i]}
+function count(){let c=0;for(const k of SKEYS)for(const v of S.units[k])c+=v;return c}
+function cap(){return 24+12*S.barracks}
+function mult(){return(1+.05*S.banner)*(1+.03*(S.lvl-1))*(1+.1*(S.town-1))}
+function power(vs){let p=0;for(const k of SKEYS){let m=1;if(vs){if(SPEC[k].beats===vs)m=1.5;else if(SPEC[vs].beats===k)m=.6}
+  for(let t=0;t<7;t++)p+=S.units[k][t]*POW[t]*m}return p*mult()}
+function defense(vs){return power(vs)*(1+.1*S.tower)}
+function goldRate(){const p=power();return p>0?.2*Math.pow(p,.7):0}
+function matRate(){const p=power();return p>0?.3*Math.pow(p,.6):0}
+function bladeRate(){return S.workshop*(1+.1*(S.town-1))}
+function siegeStr(day){return 60*Math.pow(1.45,day-PROTECT)}
+function siegeType(day){return SKEYS[day%3]}
+function nextSiegeDay(){return Math.max(S.day+1,PROTECT+1)}
+function costOf(k){return k===S.starter?BASE_COST:BASE_COST*3}
+function xpNeed(){return 100*Math.pow(1.8,S.lvl-1)}
+function trend(){return 1+.3*Math.sin(S.clock/37)}
+
+/* costs: {gold, g: stone grade, n: stone amount} */
+function bCost(kind){
+  if(kind==='barracks'){const L=S.barracks;return{gold:20*Math.pow(1.6,L),g:Math.min(5,Math.floor(L/3)),n:25+15*(L%3),max:3*S.town}}
+  if(kind==='banner'){const L=S.banner;return{gold:100*Math.pow(2.2,L),g:Math.min(5,Math.floor(L/2)),n:30,max:2*S.town}}
+  if(kind==='tower'){const L=S.tower;return{gold:80*Math.pow(2.2,L),g:Math.min(5,Math.floor(L/2)),n:30,max:2*S.town}}
+  if(kind==='workshop'){const L=S.workshop;return{gold:60*Math.pow(2,L),g:Math.min(5,Math.floor(L/2)),n:20,max:2*S.town}}
+  const n=S.town;return{gold:150*Math.pow(7,n-1),g:Math.min(5,n),n:40*n,max:7}
+}
+function canPay(c){return S.gold>=c.gold&&S.mats[c.g]>=c.n}
+function pay(c){S.gold-=c.gold;S.mats[c.g]-=c.n}
+function costTxt(c){return fmt(c.gold)+' gold, '+c.n+' stone '+ROM[c.g]}
+
+/* ---------- actions ---------- */
+function synth(){let made=0,used=0;for(const k of SKEYS){const u=S.units[k];for(let t=0;t<6;t++){const n=Math.floor(u[t]/NEED[t]);if(n){u[t]-=n*NEED[t];u[t+1]+=n;made+=n;used+=n*NEED[t]}}}
+  if(made){fx.ring=1;toast('Fused '+fmt(used)+' troops into '+fmt(made)+' stronger ones')}return made}
+function canSynth(){for(const k of SKEYS)for(let t=0;t<6;t++)if(S.units[k][t]>=NEED[t])return true;return false}
+function recruit(k,n){const c=costOf(k);const room=cap()-count();if(n==='max')n=Math.min(Math.floor(S.gold/c),room);else n=Math.min(+n,room,Math.floor(S.gold/c));
+  if(n<=0){toast(room<=0?'Barracks full. Fuse troops to free space.':'Not enough gold');return}S.gold-=n*c;S.units[k][0]+=n}
+function build(kind){const c=bCost(kind);const lvl=kind==='town'?S.town:S[kind];if(lvl>=c.max||!canPay(c))return;
+  if(kind==='town'){if(!S.camps[S.town-1])return;pay(c);S.town++;fx.ring=1;S.glory+=S.town*10;
+    modal('<h2>'+HOLD[S.town]+' founded</h2><p>Your hold grew to rank '+S.town+'. All troops gain 10% power, buildings can rise higher'+(S.town===2?', and you can now recruit the other two peoples':'')+'.</p>')}
+  else{pay(c);S[kind]++}}
+function mergeMat(g){const n=Math.floor(S.mats[g]/3);if(n){S.mats[g]-=n*3;S.mats[g+1]+=n}}
+function buyMat(n){const c=n/10;if(S.gold<c){toast('Not enough gold');return}S.gold-=c;S.mats[0]+=n}
+function fuseBlades(){let any=0;for(let t=0;t<6;t++){const n=Math.floor(Math.floor(S.goods[t])/2);if(n){S.goods[t]-=n*2;S.goods[t+1]+=n;any+=n}}if(any){fx.ring=1}}
+function bladeValue(){let v=0;for(let t=0;t<7;t++)v+=Math.floor(S.goods[t])*BLADE[t];return v*trend()}
+function sellBlades(){const v=bladeValue();if(v<=0)return;for(let t=0;t<7;t++)S.goods[t]-=Math.floor(S.goods[t]);S.gold+=v;toast('Sold blades for '+fmt(v)+' gold')}
+function chest(i){const out=[];const g=CAMPS[i].req*(2+Math.random()*3);S.gold+=g;out.push(fmt(g)+' gold');
+  const mg=Math.min(5,i+1),mn=20+Math.floor(Math.random()*30);S.mats[mg]+=mn;out.push(mn+' stone '+ROM[mg]);
+  const r=Math.random();
+  if(r<.25){const k=Math.random()<.5?'banner':'tower';S[k]++;out.push(k==='banner'?'A war banner (+5% power)':'A watchtower (+10% siege defense)')}
+  else if(r<.45){const k=SKEYS[Math.floor(Math.random()*3)],t=Math.min(6,i+1);S.units[k][t]+=3;out.push('Summon scroll: 3 '+TIERS[t]+' '+SPEC[k].name)}
+  return out}
+function raid(i){const type=SKEYS[i%3];if(S.cd[i]>0||power(type)<CAMPS[i].req)return;const first=!S.camps[i];S.camps[i]++;S.cd[i]=45;S.glory+=(i+1)*(first?5:1);
+  const loot=chest(i);modal('<h2>'+CAMPS[i].name+' cleared</h2><p>The chest held:</p><ul><li>'+loot.join('</li><li>')+'</li></ul>'+(first&&i<6?'<p class="dim">First clear. Your hold can now grow to rank '+(i+2)+'.</p>':''))}
+function startSiege(){const type=siegeType(S.day),E=siegeStr(S.day),D=defense(type);fx.siege={t:0,dur:5,type,E,D,foes:mkFoes(type)}}
+function endSiege(sg){const r=sg.D/sg.E;let html;
+  if(r>=1){const grade=r>=3?'S':r>=2?'A':r>=1.3?'B':'C',m={S:3,A:2,B:1.4,C:1}[grade];const g=sg.E*4*m;S.gold+=g;S.glory+={S:20,A:12,B:7,C:4}[grade];
+    let extra='';if(grade==='S'){const loot=chest(Math.min(5,Math.floor(S.day/5)));extra='<p>Flawless defense. Bonus chest:</p><ul><li>'+loot.join('</li><li>')+'</li></ul>'}
+    html='<h2>Siege repelled: grade '+grade+'</h2><p>Day '+S.day+'. Your defense was '+r.toFixed(1)+' times the horde. Reward: '+fmt(g)+' gold.</p>'+extra;
+    if(S.day>=LAST&&!S.won){S.won=true;html+='<h2>The trial is over</h2><p>You held for '+LAST+' days and finished with '+fmt(S.glory)+' glory. You can keep playing for as long as you like.</p>'}}
+  else{let lost=0;for(const k of SKEYS)for(let t=0;t<7;t++){const n=Math.floor(S.units[k][t]*.25);S.units[k][t]-=n;lost+=n}const g=S.gold*.2;S.gold-=g;
+    html='<h2>The walls were breached</h2><p>Day '+S.day+'. The horde was '+(1/r).toFixed(1)+' times your defense. You lost '+fmt(lost)+' troops and '+fmt(g)+' gold.</p><p class="dim">Fuse higher ranks, add watchtowers, or field a people that counters the next horde.</p>'}
+  modal(html)}
+
+function act(a){const[i,arg]=a.split(':');
+  if(i==='tab'){tab=arg;resetArm=false;$('view').scrollTop=0}
+  else if(i==='pick'){S.starter=arg}
+  else if(i==='rec'){const[k,n]=arg.split(',');recruit(k,n)}
+  else if(i==='synth')synth();
+  else if(i==='build')build(arg);
+  else if(i==='raid')raid(+arg);
+  else if(i==='mm')mergeMat(+arg);
+  else if(i==='buy')buyMat(+arg);
+  else if(i==='fb')fuseBlades();
+  else if(i==='sell')sellBlades();
+  else if(i==='ok'){$('modal').hidden=true}
+  else if(i==='reset'){if(resetArm){S=fresh();tab='army';resetArm=false;save()}else resetArm=true}
+  render(true)}
+
+/* ---------- views ---------- */
+function tiersHTML(arr,labels){let h='<div class="tiers">';for(let t=0;t<arr.length;t++){const v=Math.floor(arr[t]);h+='<div class="tier'+(v?'':' zero')+'" style="--c:'+TCOL[t]+'"><b>'+fmt(v)+'</b><span>'+(labels?labels[t]:TIERS[t].slice(0,6))+'</span></div>'}return h+'</div>'}
+function vArmy(){const c=count(),cp=cap();let h='<div class="panel"><div class="row between"><h2>Fusion</h2><span class="tag">'+c+' / '+cp+' troops</span></div>'+
+  '<p class="dim">2 Common make 1 Uncommon. Then 3, 4, 5, 6 and 7 per step up to Mythic. Fusing frees barracks space and raises power.</p>'+
+  '<button class="fuse" data-act="synth"'+(canSynth()?'':' disabled')+'>FUSE ALL</button></div>';
+  for(const k of SKEYS){const sp=SPEC[k],open=k===S.starter||S.town>=2,cost=costOf(k),room=cp-c,mx=Math.max(0,Math.min(Math.floor(S.gold/cost),room));
+    const weak=SKEYS.find(x=>SPEC[x].beats===k);
+    h+='<div class="panel"><div class="row between"><h3>'+sp.name+' <span class="dim">'+sp.role+'</span></h3><span class="dim">beats '+SPEC[sp.beats].role+', weak to '+SPEC[weak].role+'</span></div>';
+    if(!open)h+='<p class="dim">Grow your hold to rank 2 to recruit them.</p>';
+    else h+=tiersHTML(S.units[k])+'<div class="row"><button class="grow" data-act="rec:'+k+',1"'+(mx>=1?'':' disabled')+'>+1 <span class="dim">'+cost+'g</span></button>'+
+      '<button class="grow" data-act="rec:'+k+',10"'+(mx>=10?'':' disabled')+'>+10</button>'+
+      '<button class="grow go" data-act="rec:'+k+',max"'+(mx>=1?'':' disabled')+'>Max +'+fmt(mx)+'</button></div>';
+    h+='</div>'}
+  return h}
+function bRow(kind,name,effect){const c=bCost(kind),lvl=S[kind],full=lvl>=c.max&&c.max<=2*7&&lvl>=c.max;
+  return '<div class="panel"><div class="row between"><h3>'+name+' <span class="dim">level '+lvl+'</span></h3><span class="dim">'+effect+'</span></div>'+
+    (lvl>=c.max?'<p class="dim">At the limit for a '+HOLD[S.town]+'. Grow the hold to build higher.</p>':
+    '<div class="row between"><span class="dim">'+costTxt(c)+'</span><button data-act="build:'+kind+'"'+(canPay(c)?'':' disabled')+'>Build</button></div>')+'</div>'}
+function vTown(){const c=bCost('town');let h='<div class="panel"><div class="row between"><h2>'+HOLD[S.town]+'</h2><span class="tag">rank '+S.town+' of 7</span></div>';
+  if(S.town<7){const camp=S.camps[S.town-1]>0;h+='<p>Next: <b>'+HOLD[S.town+1]+'</b>. All troops +10% power, higher building limits.</p>'+
+    '<div class="row"><span class="tag '+(S.gold>=c.gold?'ok':'bad')+'">'+fmt(c.gold)+' gold</span><span class="tag '+(S.mats[c.g]>=c.n?'ok':'bad')+'">'+c.n+' stone '+ROM[c.g]+'</span><span class="tag '+(camp?'ok':'bad')+'">clear '+CAMPS[S.town-1].name+'</span></div>'+
+    '<button class="go" data-act="build:town"'+(canPay(c)&&camp?'':' disabled')+'>Grow the hold</button>'}
+  else h+='<p>Your hold is a Kingdom. There is no higher rank.</p>';
+  h+='</div>'+bRow('barracks','Barracks','holds '+cap()+' troops')+bRow('banner','War banners','+'+(S.banner*5)+'% power')+
+    bRow('tower','Watchtowers','+'+(S.tower*10)+'% siege defense')+bRow('workshop','Forge','makes '+bladeRate().toFixed(1)+' blades/s');
+  h+='<div class="panel"><div class="row between"><span class="dim">Glory '+fmt(S.glory)+'. Progress saves on this device.</span><button data-act="reset">'+(resetArm?'Tap again to erase':'Start over')+'</button></div></div>';
+  return h}
+function vHunt(){const nd=nextSiegeDay(),type=siegeType(nd),E=siegeStr(nd),D=defense(type),r=D/E;
+  let h='<div class="panel"><h2>Hunting parties</h2><p class="dim">Your troops hunt the wilds on their own. Stronger armies bring back more.</p>'+
+    '<div class="row"><span class="tag ok">+'+fmt(goldRate()*60)+' gold / day</span><span class="tag ok">+'+fmt(matRate()*60)+' stone I / day</span></div></div>';
+  h+='<div class="panel"><div class="row between"><h2>Next siege: day '+nd+'</h2><span class="tag">'+SPEC[type].role+' horde</span></div>'+
+    (S.day<PROTECT?'<p class="dim">The ward around your hold lasts through day '+PROTECT+'. After that a horde attacks every dawn.</p>':'')+
+    '<div class="row between"><span>Horde '+fmt(E)+'</span><span>Your defense '+fmt(D)+'</span></div>'+
+    '<div class="meter'+(r<1?' bad':'')+'"><i style="width:'+Math.min(100,r/3*100).toFixed(0)+'%"></i></div>'+
+    '<p class="dim">'+(r>=3?'On track for grade S.':r>=2?'On track for grade A. Triple the horde for S.':r>=1?'You would hold, barely. Double the horde for grade A.':'You would lose a quarter of your troops. '+SPEC[SKEYS.find(x=>SPEC[x].beats===type)].name+' counter this horde.')+'</p></div>';
+  for(let i=0;i<6;i++){if(i>0&&!S.camps[i-1]){h+='<div class="panel"><p class="dim">Unknown lair. Clear '+CAMPS[i-1].name+' to scout it.</p></div>';break}
+    const cm=CAMPS[i],type=SKEYS[i%3],p=power(type),ok=p>=cm.req,cd=Math.ceil(S.cd[i]);
+    h+='<div class="panel"><div class="row between"><h3>'+cm.name+'</h3><span class="tag">'+SPEC[type].role+'</span></div>'+
+      '<div class="row between"><span class="dim">Needs '+fmt(cm.req)+' power. You bring '+fmt(p)+'.</span><span class="dim">'+(S.camps[i]?'cleared '+S.camps[i]+'x':'chest + hold rank '+(i+2))+'</span></div>'+
+      '<div class="meter'+(ok?'':' bad')+'"><i style="width:'+Math.min(100,p/cm.req*100).toFixed(0)+'%"></i></div>'+
+      '<button class="go" data-act="raid:'+i+'"'+(ok&&cd<=0?'':' disabled')+'>'+(cd>0?'Lair refills in '+cd+'s':ok?'Raid the lair':'Too strong for now')+'</button></div>'}
+  return h}
+function vMarket(){let h='<div class="panel"><h2>Stone</h2><p class="dim">3 of a grade fuse into 1 of the next. Buildings need higher grades as they rise.</p>'+
+  '<div class="tiers" style="grid-template-columns:repeat(6,1fr)">';
+  for(let g=0;g<6;g++){const v=Math.floor(S.mats[g]);h+='<div class="tier'+(v?'':' zero')+'" style="--c:'+TCOL[g]+'"><b>'+fmt(v)+'</b><span>grade '+ROM[g]+'</span></div>'}
+  h+='</div><div class="tiers" style="grid-template-columns:repeat(6,1fr)">';
+  for(let g=0;g<5;g++)h+='<button style="padding:6px 0;min-height:36px" data-act="mm:'+g+'"'+(S.mats[g]>=3?'':' disabled')+' aria-label="Fuse stone grade '+ROM[g]+'">fuse</button>';
+  h+='<span></span></div><div class="row"><span class="dim grow">Buy stone I, 10 per gold</span><button data-act="buy:100"'+(S.gold>=10?'':' disabled')+'>100</button><button data-act="buy:1000"'+(S.gold>=100?'':' disabled')+'>1K</button><button data-act="buy:10000"'+(S.gold>=1000?'':' disabled')+'>10K</button></div></div>';
+  const tr=trend(),v=bladeValue();let can=false;for(let t=0;t<6;t++)if(S.goods[t]>=2)can=true;
+  h+='<div class="panel"><div class="row between"><h2>Blades</h2><span class="tag '+(tr>=1?'ok':'bad')+'">prices '+(tr>=1?'+':'')+((tr-1)*100).toFixed(0)+'%</span></div>'+
+    (S.workshop?'<p class="dim">Your forge makes Common blades. 2 fuse into 1 of the next rank, which sells for about 3 times as much.</p>':'<p class="dim">Build a Forge in the Hold tab to start making blades to sell.</p>')+
+    tiersHTML(S.goods,BLADE.map(b=>fmt(b*tr)+'g'))+
+    '<div class="row"><button class="grow" data-act="fb"'+(can?'':' disabled')+'>Fuse blades</button><button class="grow go" data-act="sell"'+(v>=1?'':' disabled')+'>Sell all +'+fmt(v)+'</button></div></div>';
+  return h}
+function vStart(){let h='<div class="panel"><h2>A patch of dirt and one gift</h2><p>You are the new lord of an empty clearing. Your only talent is <b>Fusion</b>: you can merge weak troops, stone and blades into stronger ones, for free, forever.</p><p class="dim">A ward protects you for '+PROTECT+' days. Then a horde comes every dawn. Hold out for '+LAST+' days.</p></div><div class="pick"><h3>Choose your first people</h3>';
+  for(const k of SKEYS)h+='<button data-act="pick:'+k+'"><b>'+SPEC[k].name+'</b><span>'+SPEC[k].blurb+'</span></button>';
+  return h+'</div>'}
+function render(force){
+  $('hGold').textContent=fmt(S.gold);$('hPow').textContent=fmt(power());$('hArmy').textContent=count()+'/'+cap();$('hLord').textContent=S.lvl;
+  $('dDay').textContent='Day '+S.day+(S.won?' · trial won':' of '+LAST);
+  $('dNext').textContent=S.day<PROTECT?'Ward holds':'Siege at dawn';
+  $('dFill').style.width=(S.t/DAY*100)+'%';
+  $('tabs').hidden=!S.starter;
+  for(const t of['army','town','hunt','market'])$('tab'+t[0].toUpperCase()+t.slice(1)).className=tab===t?'on':'';
+  const h=!S.starter?vStart():tab==='army'?vArmy():tab==='town'?vTown():tab==='hunt'?vHunt():vMarket();
+  if(h!==lastHTML){lastHTML=h;$('view').innerHTML=h}}
+function modal(html){$('modalBody').innerHTML=html+'<button class="go" data-act="ok">Continue</button>';$('modal').hidden=false}
+let toastT;function toast(m){const e=$('toast');e.textContent=m;e.className='show';clearTimeout(toastT);toastT=setTimeout(()=>e.className='',1800)}
+
+/* ---------- input: resolve taps on pointerup so redraws never eat them ---------- */
+let down=null;
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('[data-act]');down=b&&!b.disabled?{a:b.dataset.act,x:e.clientX,y:e.clientY,t:Date.now()}:null});
+document.addEventListener('pointerup',e=>{if(down&&Math.abs(e.clientX-down.x)<12&&Math.abs(e.clientY-down.y)<12&&Date.now()-down.t<900)act(down.a);down=null});
+document.addEventListener('pointercancel',()=>down=null);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.act&&!e.target.disabled){e.preventDefault();act(e.target.dataset.act)}});
+
+/* ---------- simulation ---------- */
+function tick(dt){if(!S.starter)return;S.clock+=dt;
+  const g=goldRate()*dt;S.gold+=g;S.mats[0]+=matRate()*dt;S.goods[0]+=bladeRate()*dt;
+  S.xp+=g;while(S.xp>=xpNeed()){S.xp-=xpNeed();S.lvl++;toast('Lord level '+S.lvl+': troops +3% power')}
+  for(let i=0;i<6;i++)if(S.cd[i]>0)S.cd[i]-=dt;
+  if(fx.siege){fx.siege.t+=dt;if(fx.siege.t>=fx.siege.dur){const sg=fx.siege;fx.siege=null;endSiege(sg)}return}
+  if($('modal').hidden){S.t+=dt;if(S.t>=DAY){S.t=0;S.day++;if(S.day>PROTECT)startSiege();else toast('Day '+S.day+' dawns')}}}
+
+/* ---------- scene ---------- */
+const cv=$('scene'),cx=cv.getContext('2d');const fx={ring:0,siege:null};let dots=[],dotSig='';
+function mkFoes(type){const a=[];for(let i=0;i<46;i++){const an=Math.random()*6.283;a.push({an,d:1.25+Math.random()*.5,die:.25+Math.random()*.7})}return a}
+function syncDots(){const sig=JSON.stringify(S.units);if(sig===dotSig)return;dotSig=sig;const all=[];const total=count();if(!total){dots=[];return}
+  const scale=Math.min(1,64/total);for(const k of SKEYS)for(let t=0;t<7;t++){let n=S.units[k][t]*scale;n=n>0?Math.max(1,Math.round(n)):0;for(let i=0;i<n;i++)all.push({t,k})}
+  dots=all.slice(0,80).map((d,i)=>({...d,an:Math.random()*6.283,r:.25+Math.random()*.6,sp:(.1+Math.random()*.25)*(i%2?1:-1)}))}
+function draw(time){const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  cx.setTransform(dpr,0,0,dpr,0,0);const ph=S.t/DAY,light=.35+.65*Math.sin(Math.PI*Math.min(1,Math.max(0,ph)));
+  const sky=cx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'rgb('+Math.round(18+30*light)+','+Math.round(30+52*light)+','+Math.round(38+40*light)+')');sky.addColorStop(1,'rgb('+Math.round(22+36*light)+','+Math.round(40+58*light)+','+Math.round(30+26*light)+')');
+  cx.fillStyle=sky;cx.fillRect(0,0,w,h);
+  const X=w/2,Y=h/2+6,R=Math.min(w*.36,h*.42)*(.55+.075*S.town),sq=.55;
+  cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.ellipse(X,Y,R,R*sq,0,0,6.283);cx.fill();
+  if(S.town>=2){cx.strokeStyle=S.town>=4?'#aab3bf':'#8a6a45';cx.lineWidth=S.town>=4?3:2;cx.setLineDash(S.town>=4?[]:[5,4]);cx.beginPath();cx.ellipse(X,Y,R,R*sq,0,0,6.283);cx.stroke();cx.setLineDash([])}
+  const nt=Math.min(10,S.tower);for(let i=0;i<nt;i++){const a=i/nt*6.283+.4,tx=X+Math.cos(a)*R,ty=Y+Math.sin(a)*R*sq;cx.fillStyle='#cfd6df';cx.fillRect(tx-3,ty-11,6,11);cx.fillStyle='#e8605f';cx.fillRect(tx-4,ty-14,8,3)}
+  const nb=Math.min(8,S.banner);for(let i=0;i<nb;i++){const bx=X-(nb-1)*5+i*10,by=Y-R*sq*.45;cx.strokeStyle='#d9dee6';cx.lineWidth=1;cx.beginPath();cx.moveTo(bx,by);cx.lineTo(bx,by-12);cx.stroke();cx.fillStyle='#f2c14e';cx.fillRect(bx,by-12,5,4)}
+  syncDots();const sg=fx.siege;
+  for(const d of dots){d.an+=d.sp*.016;const rr=sg?1.02:d.r;const dx=X+Math.cos(d.an)*R*rr,dy=Y+Math.sin(d.an)*R*sq*rr;cx.fillStyle=TCOL[d.t];cx.beginPath();cx.arc(dx,dy,2+d.t*.45,0,6.283);cx.fill()}
+  const pul=1+.12*Math.sin(time/400);cx.fillStyle='#f2c14e';cx.beginPath();cx.moveTo(X,Y-11*pul);cx.lineTo(X+7*pul,Y);cx.lineTo(X,Y+9*pul);cx.lineTo(X-7*pul,Y);cx.closePath();cx.fill();
+  cx.fillStyle='rgba(255,255,255,.6)';cx.beginPath();cx.moveTo(X,Y-11*pul);cx.lineTo(X+3*pul,Y);cx.lineTo(X,Y+2);cx.closePath();cx.fill();
+  if(sg){const p=sg.t/sg.dur,win=sg.D>=sg.E;for(const f of sg.foes){if(win&&p>f.die)continue;const d=Math.max(win?1.05:.1,f.d-p*(win?.5:1.6));const fx_=X+Math.cos(f.an)*R*d*1.2,fy=Y+Math.sin(f.an)*R*sq*d*1.2;cx.fillStyle='#e8605f';cx.fillRect(fx_-2.5,fy-2.5,5,5);
+      if(win&&nt&&Math.abs(p-f.die)<.03){cx.strokeStyle='#fff7c2';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(X,Y-10);cx.lineTo(fx_,fy);cx.stroke()}}
+    cx.fillStyle='#fff';cx.font='700 15px "Chakra Petch",sans-serif';cx.textAlign='center';cx.fillText(SPEC[sg.type].role+' horde at the walls',X,h-14)}
+  if(fx.ring>0){cx.strokeStyle='rgba(242,193,78,'+fx.ring+')';cx.lineWidth=4;cx.beginPath();cx.ellipse(X,Y,R*(1.3-fx.ring),R*sq*(1.3-fx.ring),0,0,6.283);cx.stroke();fx.ring-=.03}}
+
+/* ---------- boot ---------- */
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function start(data){let d=data&&data.S;if(!d){try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
+  if(d&&d.units&&d.mats){S=Object.assign(fresh(),d)}
+  let last=performance.now(),acc=0,sv=0;
+  function loop(now){const dt=Math.min(1,(now-last)/1000);last=now;tick(dt);acc+=dt;sv+=dt;if(acc>=.25){acc=0;render()}if(sv>=5){sv=0;save()}draw(now);requestAnimationFrame(loop)}
+  render(true);requestAnimationFrame(loop);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else last=performance.now()})}
+if(window.claude&&window.claude.hot&&window.claude.hot.snapshot)window.claude.hot.snapshot(()=>({S}));
+if(window.claude&&window.claude.hot&&window.claude.hot.ready)window.claude.hot.ready(start);else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+</script>
+</body>
+</html>
