@@ -94,7 +94,8 @@ var FH = {};
     return s;
   };
   F.mainType = function (a) { const s = F.share(a); let best = F.TYPES[0]; for (const t of F.TYPES) if (s[t] > s[best]) best = t; return best; };
-  F.counter = (a, d, tact) => F.BEATS[a] === d ? (tact ? 2 : 1.5) : F.BEATS[d] === a ? 0.67 : 1;
+  // tact: extra counter bonus for the attacker (true means the Tactician trait, +0.5).
+  F.counter = (a, d, tact) => F.BEATS[a] === d ? 1.5 + (tact === true ? 0.5 : (tact || 0)) : F.BEATS[d] === a ? 0.67 : 1;
   F.effPow = function (a, enemy, mult, tact) {
     const es = F.share(enemy); let tot = 0, p = 0;
     for (const t of F.TYPES) tot += es[t];

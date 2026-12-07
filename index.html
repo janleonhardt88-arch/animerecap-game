@@ -31,6 +31,7 @@
     </section>
     <section id="vHold" class="tabv scroll" hidden><canvas id="holdCv" aria-label="Your hold. Tap a building to select it."></canvas><div id="holdP" class="gut col"></div></section>
     <section id="vArmy" class="tabv scroll" hidden><div id="armyP" class="gut col"></div></section>
+    <section id="vLord" class="tabv scroll" hidden><div id="lordP" class="gut col"></div></section>
     <section id="vTrade" class="tabv scroll" hidden><div id="tradeP" class="gut col"></div></section>
     <section id="vRivals" class="tabv scroll" hidden><div id="rivalsP" class="gut col"></div></section>
   </main>
@@ -38,6 +39,7 @@
     <button id="t-map" data-act="tab:map">Map</button>
     <button id="t-hold" data-act="tab:hold">Hold</button>
     <button id="t-army" data-act="tab:army">Army</button>
+    <button id="t-lord" data-act="tab:lord">Lord</button>
     <button id="t-trade" data-act="tab:trade">Trade</button>
     <button id="t-rivals" data-act="tab:rivals">Rivals</button>
   </nav>
@@ -49,6 +51,7 @@
     <h1>Fusehold</h1>
     <p>You wake up as the lord of an empty clearing on a monster-ridden island. Five rival lords landed with you. Your one gift is <b>Fusion</b>: merge weak troops, workers, goods and materials into stronger ones, for free, forever.</p>
     <p class="dim">A ward protects every hold for 3 days. Then a horde attacks each dawn, and rivals may raid you. After 30 days the lord with the most renown wins.</p>
+    <p class="dim">Level up to unlock lord skills, collect and fuse relics, answer daily events, and buy pacts with rival lords.</p>
     <h2>Choose your people</h2>
     <div class="picks">
       <button data-act="pick:heavy"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></svg><b>Boarguard</b><span>Heavy shield-wall. Beats swift troops, weak to flyers.</span></button>
@@ -65,6 +68,7 @@
 <script src="js/core.js"></script>
 <script src="js/world.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/lord.js"></script>
 <script src="js/art.js"></script>
 <script src="js/ui.js"></script>
 </body>

@@ -1,7 +1,7 @@
 // Headless balance test: plays 30 days with a scripted player and prints a daily summary.
 // Usage: node tools/sim-test.js [seed] [style]   style: greedy (default) | idle
 const fs = require('fs'), path = require('path'), vm = require('vm');
-for (const f of ['core', 'world', 'sim']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
+for (const f of ['core', 'world', 'sim', 'lord']) vm.runInThisContext(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), { filename: f + '.js' });
 const F = FH, seed = +(process.argv[2] || 12345), style = process.argv[3] || 'greedy';
 const S = F.newGame(seed), W = F.world();
 F.pick('heavy');
@@ -19,6 +19,9 @@ function ensure(m, g, n) { // make sure n units of grade g exist, buying grade I
 function play() {
   if (style === 'idle') { F.recruit(S.starter, 'max'); F.fuse(); return; }
   if (F.questDone()) F.claim();
+  for (const id of ['drill', 'tax', 'march', 'counter', 'fortify', 'garrison', 'plunder', 'prospect', 'trade', 'builder', 'warlord', 'golden', 'surge', 'refine', 'crafts', 'deep', 'ascend']) while (F.canLearn(id)) F.learn(id);
+  if (S.pending) F.choose(0);
+  F.fuseRelics(); for (const h of S.heroes) if (!h.relic) { const r = S.relics.find(x => !S.heroes.some(o => o.relic === x.id)); if (r) F.equip(h.id, r.id); }
   const q = F.growReq();
   if (S.b.hall < 7 && S.stats.maxLair >= q.lair && S.renown >= q.renown && S.gold >= q.gold * 0.5) {
     for (const m of F.MATS) ensure(m, q.g, q.n);

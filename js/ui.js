@@ -35,6 +35,7 @@
     set('hGold', F.fmt(S.gold)); set('hPow', F.fmt(F.power())); set('hArmy', F.troopsTotal() + '/' + F.cap()); set('hRen', F.fmt(S.renown));
     set('hDay', 'Day ' + S.day);
     set('hPhase', S.ended ? 'Trial over' : S.day <= F.PROTECT ? 'Warded' : 'Horde at dawn');
+    $('t-lord').classList.toggle('dotted', F.spFree() > 0);
     $('hBar').style.width = (S.t / F.DAY * 100).toFixed(1) + '%';
   }
   function strip() {
@@ -140,7 +141,6 @@
     h += '<div class="panel"><div class="row between"><h2>Workers</h2><span class="tag">' + F.workCount() + ' / ' + F.wcap() + '</span></div><p class="dim">Peasants cost 5 gold. Fuse them into skilled craftsmen: the Forge and Alchemist work faster with better workers. Work power ' + F.fmt(F.workPow()) + '.</p>' +
       tiers(S.workers, F.WORKER.map(w => w.slice(0, 6))) +
       '<div class="row"><button class="grow" data-act="wrec:1"' + dis(wroom < 1 || S.gold < 5) + '>+1</button><button class="grow" data-act="wrec:5"' + dis(wroom < 5 || S.gold < 25) + '>+5</button><button class="grow" data-act="wrec:max"' + dis(wroom < 1 || S.gold < 5) + '>Max</button><button class="grow go" data-act="wfuse"' + dis(!F.canFuseWorkers()) + '>Fuse</button></div></div>';
-    h += '<div class="panel"><div class="row between"><span class="dim">Lord level ' + S.lvl + ' · ' + F.fmt(S.xp) + '/' + F.fmt(F.lvlNeed()) + ' XP. Progress saves on this device.</span><button data-act="reset">' + (resetArm ? 'Tap again to erase' : 'New game') + '</button></div></div>';
     return h;
   }
   function vArmy() {
@@ -158,10 +158,21 @@
       h += '</div>';
     }
     h += '<div class="panel"><div class="row between"><h2>Heroes</h2><span class="tag">' + S.heroes.length + ' / ' + F.heroSlots() + ' slots</span></div><p class="dim">Every party needs a hero. Heroes level up from battle.</p>';
-    for (const hr of S.heroes) h += '<div class="row between hero"><span><b>' + esc(hr.name) + '</b> <span class="dim">level ' + hr.lvl + ', ' + F.TRAITS[hr.trait].name + ': ' + F.TRAITS[hr.trait].desc + '</span></span><span class="tag ' + (hr.busy ? '' : 'ok') + '">' + (hr.busy ? 'marching' : 'at home') + '</span></div>';
+    for (const hr of S.heroes) {
+      const rl = F.relicOf(hr);
+      h += '<div class="hero"><div class="row between"><span><b>' + esc(hr.name) + '</b> <span class="dim">level ' + hr.lvl + ', ' + F.TRAITS[hr.trait].name + ': ' + F.TRAITS[hr.trait].desc + '</span></span><span class="tag ' + (hr.busy ? '' : 'ok') + '">' + (hr.busy ? 'marching' : 'at home') + '</span></div>' +
+        '<div class="row between"><span class="dim">' + (rl ? '<b style="color:' + F.TCOL[rl.tier] + '">' + F.relicName(rl) + '</b> ' + F.RELICS[rl.kind].desc(rl.tier) : 'No relic') + '</span><button class="sm" data-act="relicpick:' + hr.id + '"' + dis(!S.relics.length) + '>' + (rl ? 'Change' : 'Equip') + '</button></div></div>';
+    }
     if (S.heroes.length < F.heroSlots()) h += '<button data-act="hire"' + dis(S.gold < F.hireCost()) + '>Hire a hero for ' + F.fmt(F.hireCost()) + ' gold</button>';
     else h += '<p class="dim">Upgrade the Tavern for more hero slots.</p>';
     h += '</div>';
+    const loose = S.relics.filter(r => !S.heroes.some(x => x.relic === r.id));
+    h += '<div class="panel"><div class="row between"><h2>Relics</h2><span class="tag">' + S.relics.length + ' owned</span></div><p class="dim">Relics drop from chests and events. Each hero carries one. Fuse two loose relics of the same kind and tier into one of the next tier.</p>';
+    const grid = {};
+    for (const r of loose) { const k = r.kind; grid[k] = grid[k] || [0, 0, 0, 0, 0]; grid[k][r.tier]++; }
+    for (const k of F.RKINDS) if (grid[k]) h += '<div class="mat"><h3>' + F.RELICS[k].name + ' <span class="dim">' + F.RELICS[k].desc(0) + ' per tier</span></h3>' + tiers(grid[k], null, 5) + '</div>';
+    if (!loose.length) h += '<p class="dim">No loose relics.</p>';
+    h += '<button class="go" data-act="rfuse"' + dis(!F.canFuseRelics()) + '>Fuse relics</button></div>';
     const mine = S.parties.filter(p => p.owner === 'p');
     h += '<div class="panel"><h2>Parties in the field</h2>';
     if (!mine.length) h += '<p class="dim">None. Tap a lair, resource site or rival hold on the map to send one.</p>';
@@ -185,6 +196,29 @@
     }
     return h + '</div>';
   }
+  function vLord() {
+    const free = F.spFree();
+    let h = '<div class="panel"><div class="row between"><h2>Lord level ' + S.lvl + '</h2><span class="tag ' + (free ? 'ok' : '') + '">' + free + ' skill point' + (free === 1 ? '' : 's') + '</span></div>' +
+      '<div class="xpbar"><i style="width:' + Math.min(100, S.xp / F.lvlNeed() * 100).toFixed(1) + '%"></i></div>' +
+      '<p class="dim">' + F.fmt(S.xp) + ' / ' + F.fmt(F.lvlNeed()) + ' XP. Points come from lord levels (' + S.lvl + '), feats and shrines (' + S.bonusSp + ') and the Academy (' + S.b.academy + '). Deeper skills open as you spend points in a branch.</p></div>';
+    for (const br of F.SKBR) {
+      const B = F.SKILLS[br], spent = F.spBranch(br);
+      h += '<div class="panel skbr" style="--bc:' + B.col + '"><div class="row between"><h2>' + B.name + '</h2><span class="dim">' + spent + ' points</span></div>';
+      B.nodes.forEach((n, i) => {
+        const r = F.sk(n.id), open = F.skOpen(n.id), pips = '<span class="pips">' + Array.from({ length: n.max }, (_, k) => '<i class="' + (k < r ? 'on' : '') + '"></i>').join('') + '</span>';
+        h += '<div class="sknode' + (open ? '' : ' locked') + (r ? ' have' : '') + (i === 4 ? ' cap' : '') + '"><div class="grow"><b>' + n.name + '</b> ' + pips + '<span class="dim">' + (open ? n.desc : 'Needs ' + F.SKNEED[i] + (F.SKNEED[i] === 1 ? ' point' : ' points') + ' in ' + B.name) + '</span></div>' +
+          '<button class="sm' + (F.canLearn(n.id) ? ' go' : '') + '" data-act="learn:' + n.id + '"' + dis(!F.canLearn(n.id)) + ' aria-label="Learn ' + n.name + '">' + (r >= n.max ? 'Max' : '+') + '</button></div>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="panel"><div class="row between"><h2>Feats</h2><span class="tag">' + Object.keys(S.feats).length + ' / ' + F.FEATS.length + '</span></div><p class="dim">Each feat gives +1 skill point and +2 renown.</p><div class="feats">';
+    for (const ft of F.FEATS) h += '<div class="feat' + (S.feats[ft.id] ? ' done' : '') + '"><b>' + ft.name + '</b><span class="dim">' + ft.txt + '</span></div>';
+    h += '</div></div>';
+    h += '<div class="panel"><div class="row between"><span class="dim grow">Reset all skills for ' + F.fmt(F.respecCost()) + ' gold.</span><button class="sm" data-act="respec"' + dis(!F.spSpent() || S.gold < F.respecCost()) + '>Reset skills</button></div>' +
+      '<div class="row between"><span class="dim grow">Sound effects</span><button class="sm" data-act="sound">' + (sound ? 'On' : 'Off') + '</button></div>' +
+      '<div class="row between"><span class="dim grow">Progress saves on this device.</span><button class="sm" data-act="reset">' + (resetArm ? 'Tap again to erase' : 'New game') + '</button></div></div>';
+    return h;
+  }
   function vRivals() {
     const rows = F.standings();
     let h = '<div class="panel"><h2>Renown table</h2><p class="dim">The trial ends on day ' + F.LAST + '. Score is renown plus 15 per hold rank.</p><div class="tablewrap"><table><thead><tr><th>#</th><th>Lord</th><th>Hold</th><th class="n">Renown</th><th class="n">Power</th></tr></thead><tbody>';
@@ -192,18 +226,44 @@
       const hold = W.holds.find(x => x.owner === r.who), seen = F.seen(hold.x + 0.5, hold.y + 0.5);
       h += '<tr' + (r.who === 'p' ? ' class="me"' : '') + ' data-act="focus:' + hold.id + '"><td>' + (i + 1) + '</td><td><i class="dot" style="background:' + r.color + '"></i>' + esc(r.name) + (r.pers ? ' <span class="dim">' + r.pers + '</span>' : '') + '</td><td>' + F.RANKS[r.rank] + (seen ? '' : ' <span class="dim">unscouted</span>') + '</td><td class="n">' + F.fmt(r.renown) + '</td><td class="n">' + (r.who === 'p' || seen ? F.fmt(r.power) : '?') + '</td></tr>';
     });
-    h += '</tbody></table></div></div><div class="panel"><h2>Chronicle</h2><ul class="feed">';
+    h += '</tbody></table></div></div><div class="panel"><h2>Diplomacy</h2><p class="dim">A pact stops a lord from attacking your hold and sites for ' + F.PACTDAYS + ' days, and stops you attacking theirs. Peaceful lords sign easily. Raiders only sign with a much stronger lord.</p>';
+    for (const b of S.bots) {
+      const left = F.pactLeft(b.id), will = F.pactWill(b), c = F.pactCost(b);
+      h += '<div class="row between hero"><span class="grow"><i class="dot" style="background:' + b.color + '"></i><b>' + esc(F.bn(b)) + '</b> <span class="dim">' + F.PERS[b.pers].label + (b.grudge > 0 ? ', holds a grudge' : '') + '</span></span>' +
+        (left > 0 ? '<span class="tag ok">pact ' + secs(left) + '</span>' : '<button class="sm' + (will ? ' go' : '') + '" data-act="pact:' + b.id + '"' + dis(!will || S.gold < c) + '>' + (will ? 'Pact ' + F.fmt(c) + 'g' : 'Refuses') + '</button>') + '</div>';
+    }
+    h += '</div><div class="panel"><h2>Chronicle</h2><ul class="feed">';
     for (const f of S.feed.slice(-50).reverse()) h += '<li class="' + f.cls + '"><span class="dim">D' + f.d + '</span> ' + esc(f.txt) + '</li>';
     return h + '</ul></div>';
   }
 
+  /* ---------- sound: tiny synth, no files ---------- */
+  let sound = true, actx = null;
+  try { sound = localStorage.getItem('fusehold-sound') !== '0'; } catch (_) { /* optional */ }
+  const SFX = { fuse: [[523, .06], [659, .06], [784, .06], [1047, .14]], win: [[392, .1], [523, .1], [659, .2]], lose: [[330, .14], [262, .14], [196, .26]],
+    level: [[659, .08], [880, .08], [1175, .2]], coin: [[988, .05], [1319, .12]], build: [[196, .06], [262, .1]], event: [[440, .1], [554, .1], [440, .16]] };
+  function sfx(name) {
+    if (!sound || !SFX[name]) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      let t = actx.currentTime + 0.01;
+      for (const [f, d] of SFX[name]) {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = name === 'lose' ? 'sawtooth' : 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + 0.02); t += d * 0.85;
+      }
+    } catch (_) { /* audio is optional */ }
+  }
+
   /* ---------- modals and toasts ---------- */
   const mq = [];
-  function modal(html) { mq.push(html); F.paused = true; if ($('modal').hidden) showNext(); }
+  function modal(html, noOk) { mq.push({ html, noOk }); F.paused = true; if ($('modal').hidden) showNext(); }
   function showNext() {
     const h = mq.shift();
     if (!h) { $('modal').hidden = true; F.paused = false; return; }
-    $('modalBody').innerHTML = h + '<button class="go wide" data-act="ok">Continue</button>';
+    $('modalBody').innerHTML = h.html + (h.noOk ? '' : '<button class="go wide" data-act="ok">Continue</button>');
     $('modal').hidden = false; F.paused = true;
   }
   let toastT = 0;
@@ -211,12 +271,15 @@
   const lootList = l => l && l.length ? '<ul class="loot"><li>' + l.map(esc).join('</li><li>') + '</li></ul>' : '';
   F.ev = function (type, d) {
     if (type === 'toast') toast(d);
-    else if (type === 'fuse') toast('Fusion done: ' + F.fmt(d.made) + ' upgraded');
+    else if (type === 'event') { sfx('event'); modal('<p class="eyebrow">Event, day ' + S.day + '</p><h2>' + esc(d.title) + '</h2><p>' + esc(d.text) + '</p><div class="col0">' + d.choices.map((c, i) => '<button class="wide' + (i ? '' : ' go') + '" data-act="evc:' + i + '">' + esc(c.label) + (c.cost ? ' <span class="dim">' + F.fmt(c.cost) + ' gold</span>' : '') + '</button>').join('') + '</div>', true); }
+    else if (type === 'feat') { sfx('level'); toast('Feat: ' + d.name + '. +1 skill point'); }
+    else if (type === 'built') sfx('build');
+    else if (type === 'fuse') sfx('fuse'), toast('Fusion done: ' + F.fmt(d.made) + ' upgraded');
     else if (type === 'incoming') toast(F.bn(d) + ' is marching on Fusehold');
-    else if (type === 'report') modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + esc(d.title) + '</h2><div class="vs"><div><span class="dim">Your party</span><b>' + F.fmt(d.r.A) + '</b></div><div><span class="dim">Enemy</span><b>' + F.fmt(d.r.D) + '</b></div></div><p>' + (d.win ? 'Victory.' : 'Defeat. The survivors march home.') + ' You lost ' + F.fmt(d.lost) + ' of ' + F.fmt(d.sent) + ' troops.</p>' + lootList(d.loot));
-    else if (type === 'siege') modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + (d.win ? 'Siege repelled: grade ' + d.grade : 'The horde broke in') + '</h2><div class="vs"><div><span class="dim">Horde</span><b>' + F.fmt(d.E) + '</b></div><div><span class="dim">Your defense</span><b>' + F.fmt(d.D) + '</b></div></div><p>' + (d.win ? 'Your defense was ' + d.dr.toFixed(1) + ' times the horde. Grade S needs 3 times, A needs 2.' : 'Troops on the march do not defend. Keep a strong garrison at home, build walls and towers, and field the people that counters the next horde.') + ' You lost ' + F.fmt(d.lost) + ' troops.</p>' + lootList(d.loot));
+    else if (type === 'report') sfx(d.win ? 'win' : 'lose'), modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + esc(d.title) + '</h2><div class="vs"><div><span class="dim">Your party</span><b>' + F.fmt(d.r.A) + '</b></div><div><span class="dim">Enemy</span><b>' + F.fmt(d.r.D) + '</b></div></div><p>' + (d.win ? 'Victory.' : 'Defeat. The survivors march home.') + ' You lost ' + F.fmt(d.lost) + ' of ' + F.fmt(d.sent) + ' troops.</p>' + lootList(d.loot));
+    else if (type === 'siege') sfx(d.win ? 'win' : 'lose'), modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + (d.win ? 'Siege repelled: grade ' + d.grade : 'The horde broke in') + '</h2><div class="vs"><div><span class="dim">Horde</span><b>' + F.fmt(d.E) + '</b></div><div><span class="dim">Your defense</span><b>' + F.fmt(d.D) + '</b></div></div><p>' + (d.win ? 'Your defense was ' + d.dr.toFixed(1) + ' times the horde. Grade S needs 3 times, A needs 2.' : 'Troops on the march do not defend. Keep a strong garrison at home, build walls and towers, and field the people that counters the next horde.') + ' You lost ' + F.fmt(d.lost) + ' troops.</p>' + lootList(d.loot));
     else if (type === 'defend') modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + (d.win ? 'Fusehold held against ' : 'Fusehold was sacked by ') + esc(d.attacker) + '</h2><div class="vs"><div><span class="dim">Attack</span><b>' + F.fmt(d.r.A) + '</b></div><div><span class="dim">Your defense</span><b>' + F.fmt(d.r.D) + '</b></div></div><p>You lost ' + F.fmt(d.lost) + ' troops.' + (d.win ? ' +' + d.ren + ' renown.' : ' They took ' + F.fmt(d.take) + ' gold. Your hold is shielded for one day.') + '</p>');
-    else if (type === 'grow') modal('<h2 class="win">Fusehold is now a ' + F.RANKS[d.rank] + '</h2><p>You are ' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][d.place - 1] + ' on the island to reach this rank. +' + d.ren + ' renown.</p><p>Troops +10% power, fusion up to ' + F.TIERS[F.fuseCap()] + ', higher building limits' + (d.rank === 2 ? ', and you can recruit all four peoples' : '') + '.</p>' + (d.loot ? '<p>First-place chest:</p>' + lootList(d.loot) : ''));
+    else if (type === 'grow') sfx('level'), modal('<h2 class="win">Fusehold is now a ' + F.RANKS[d.rank] + '</h2><p>You are ' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][d.place - 1] + ' on the island to reach this rank. +' + d.ren + ' renown.</p><p>Troops +10% power, fusion up to ' + F.TIERS[F.fuseCap()] + ', higher building limits' + (d.rank === 2 ? ', and you can recruit all four peoples' : '') + '.</p>' + (d.loot ? '<p>First-place chest:</p>' + lootList(d.loot) : ''));
     else if (type === 'end') {
       const pos = d.findIndex(r => r.who === 'p') + 1;
       modal('<h2 class="win">The trial is over</h2><p>You finished <b>' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][pos - 1] + '</b> of six lords.</p><ol class="loot">' + d.map(r => '<li>' + esc(r.name) + ', ' + F.RANKS[r.rank] + ', ' + F.fmt(r.renown) + ' renown</li>').join('') + '</ol><p class="dim">You can keep playing. The hordes keep coming.</p>');
@@ -250,7 +313,20 @@
       case 'recall': F.recall(+v); toast('Party recalled'); break;
       case 'focus': { const e = W.byId[v]; tab = 'map'; showTab(); sel = { kind: 'ent', id: v }; comp = null; centerOn(e.x + 0.5, e.y + 0.5); break; }
       case 'focusp': { const p = S.parties.find(q => q.id === +v); if (p) { tab = 'map'; showTab(); sel = { kind: 'party', id: p.id }; comp = null; centerOn(p.x, p.y); } break; }
-      case 'claim': F.claim(); break;
+      case 'claim': F.claim(); sfx('coin'); break;
+      case 'learn': err = F.learn(v); if (!err) sfx('level'); break;
+      case 'respec': err = F.respec(); if (!err) toast('Skills reset'); break;
+      case 'pact': err = F.pact(v); if (!err) toast('Pact signed'); break;
+      case 'rfuse': { const n = F.fuseRelics(); if (n) { sfx('fuse'); toast(n + ' relic' + (n > 1 ? 's' : '') + ' fused'); } break; }
+      case 'relicpick': {
+        const hr = S.heroes.find(x => x.id === +v); if (!hr) break;
+        const list = S.relics.slice().sort((a, b) => b.tier - a.tier);
+        modal('<h2>Relic for ' + esc(hr.name) + '</h2><div class="col0"><button class="wide" data-act="equip:' + hr.id + ',0">None</button>' + list.map(r => { const o = S.heroes.find(x => x.relic === r.id); return '<button class="wide" data-act="equip:' + hr.id + ',' + r.id + '"><b style="color:' + F.TCOL[r.tier] + '">' + F.relicName(r) + '</b> <span class="dim">' + F.RELICS[r.kind].desc(r.tier) + (o ? ', on ' + esc(o.name) : '') + '</span></button>'; }).join('') + '</div>', true);
+        break;
+      }
+      case 'equip': { const [hid, rid] = v.split(','); err = F.equip(+hid, +rid || null); showNext(); break; }
+      case 'evc': { const r = F.choose(+v); if (r && r.err) err = r.err; else { showNext(); if (r) toast(r.msg); } break; }
+      case 'sound': sound = !sound; try { localStorage.setItem('fusehold-sound', sound ? '1' : '0'); } catch (_) { /* optional */ } if (sound) sfx('coin'); break;
       case 'ok': showNext(); break;
       case 'home': centerHome(); break;
       case 'zin': cam.z *= 1.25; break;
@@ -390,7 +466,7 @@
 
   /* ---------- render ---------- */
   function showTab() {
-    for (const t of ['map', 'hold', 'army', 'trade', 'rivals']) {
+    for (const t of ['map', 'hold', 'army', 'lord', 'trade', 'rivals']) {
       $('v' + t[0].toUpperCase() + t.slice(1)).hidden = t !== tab;
       $('t-' + t).className = t === tab ? 'on' : '';
     }
@@ -402,6 +478,7 @@
     else if (tab === 'hold') set('holdP', vHold());
     else if (tab === 'army') set('armyP', vArmy());
     else if (tab === 'trade') set('tradeP', vTrade());
+    else if (tab === 'lord') set('lordP', vLord());
     else set('rivalsP', vRivals());
   }
   function save() { try { if (S) localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* storage can be blocked */ } }
@@ -426,6 +503,7 @@
       if (tab === 'map') drawMap(now); else if (tab === 'hold') drawHold(now);
       requestAnimationFrame(frame);
     }
+    if (S.pending) F.ev('event', S.pending);
     render(); requestAnimationFrame(frame);
     document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else last = performance.now(); });
   }
