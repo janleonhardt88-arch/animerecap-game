@@ -130,8 +130,9 @@
         return h + '<h2>Fusehold <span class="dim">your ' + F.RANKS[S.b.hall] + '</span></h2><p>Defense at home: <b>' + F.fmt(F.garrisonDef()) + '</b>. Walls and towers add ' + Math.round((F.dMult() / F.pMult() - 1) * 100) + '%.</p><button class="go" data-act="tab:hold">Open the hold</button>';
       }
       const b = F.bot(e.owner), ward = S.day <= F.PROTECT, sh = b.shield > 0;
+      if (b.dead) return h + '<h2 style="color:' + b.color + '">' + esc(e.name) + '</h2><p>Ruins. ' + esc(F.bn(b)) + ' is finished.</p>';
       h += '<h2 style="color:' + b.color + '">' + esc(e.name) + '</h2><p>' + esc(F.bn(b)) + ', ' + F.PERS[b.pers].label.toLowerCase() + '. A ' + F.RANKS[b.rank] + ' with ' + b.renown + ' renown.</p><p class="talent"><b>' + F.PERS[b.pers].talent + '.</b> ' + F.PERS[b.pers].tdesc + '</p>';
-      h += '<p>Defense at home: <b>' + F.fmt(F.pow(b.army) * F.bDef(b)) + '</b>, mostly ' + F.SPECIES[b.type].name + ' ' + svg(b.type) + '. Sacking it takes 20% of their gold.</p>';
+      h += '<p>Defense at home: <b>' + F.fmt(F.pow(b.army) * F.bDef(b)) + '</b>, mostly ' + F.SPECIES[b.type].name + ' ' + svg(b.type) + '. Sacking it takes 20% of their gold.</p><p class="talent">' + (b.rank <= 1 ? '<b>Win here leading in person and ' + esc(F.bn(b)) + ' is destroyed.</b>' : 'Lead the attack in person and a win razes their hold one rank (two if you rout them). At Camp, the next win destroys them.') + '</p>';
       h += ward ? '<p class="dim">Warded until day ' + (F.PROTECT + 1) + '.</p>' : sh ? '<p class="dim">Shielded for ' + secs(b.shield) + ' after a recent sack.</p>' : '<button class="go" data-act="compose">Attack</button>';
       return h;
     }
@@ -163,7 +164,7 @@
       h += '<p>Next: <b>' + F.RANKS[S.b.hall + 1] + '</b>. +10% troop power, fusion up to ' + F.TIERS[Math.min(6, S.b.hall + 2)] + ', higher building limits, wider sight.</p><div class="row">' +
         chip(S.gold >= q.gold, F.fmt(q.gold) + ' gold') +
         F.MATS.map(m => chip(S.mats[m][q.g] >= q.n, q.n + ' ' + F.MATNAME[m] + ' ' + F.ROM[q.g])).join('') +
-        chip(S.stats.maxLair >= q.lair, q.lair <= 0 ? 'Clear any lair' : 'Clear a tier ' + (q.lair + 1) + ' lair') +
+        (q.lair >= 0 ? chip(S.stats.maxLair >= q.lair, 'Clear any lair') : '') +
         (q.renown ? chip(S.renown >= q.renown, q.renown + ' renown') : '') + F.gateList('grow').map(g => chip(g.ok, esc(g.label))).join('') +
         '</div><button class="go" data-act="grow"' + dis(!F.canGrow()) + '>Grow the hold</button>';
       if (S.b.hall >= 1) h += '<p class="dim">Materials of higher grades come from fusing grade I in the Trade tab, or from chests.</p>';
@@ -270,12 +271,13 @@
     let h = '<div class="panel"><h2>Renown table</h2><p class="dim">The trial ends on day ' + F.LAST + '. Score is renown plus 15 per hold rank.</p><div class="tablewrap"><table><thead><tr><th>#</th><th>Lord</th><th>Hold</th><th class="n">Renown</th><th class="n">Power</th></tr></thead><tbody>';
     rows.forEach((r, i) => {
       const hold = W.holds.find(x => x.owner === r.who), seen = F.seen(hold.x + 0.5, hold.y + 0.5);
-      h += '<tr' + (r.who === 'p' ? ' class="me"' : '') + ' data-act="focus:' + hold.id + '"><td>' + (i + 1) + '</td><td><i class="dot" style="background:' + r.color + '"></i>' + esc(r.name) + (r.pers ? ' <span class="dim">' + r.pers + '</span>' : '') + '</td><td>' + F.RANKS[r.rank] + (seen ? '' : ' <span class="dim">unscouted</span>') + '</td><td class="n">' + F.fmt(r.renown) + '</td><td class="n">' + (r.who === 'p' || seen ? F.fmt(r.power) : '?') + '</td></tr>';
+      h += '<tr' + (r.who === 'p' ? ' class="me"' : '') + ' data-act="focus:' + hold.id + '"><td>' + (i + 1) + '</td><td><i class="dot" style="background:' + r.color + '"></i>' + (r.dead ? '<s>' + esc(r.name) + '</s> <span class="dim">destroyed</span>' : esc(r.name) + (r.pers ? ' <span class="dim">' + r.pers + '</span>' : '')) + '</td><td>' + (r.dead ? 'Ruins' : F.RANKS[r.rank]) + (seen ? '' : ' <span class="dim">unscouted</span>') + '</td><td class="n">' + F.fmt(r.renown) + '</td><td class="n">' + (r.who === 'p' || seen ? F.fmt(r.power) : '?') + '</td></tr>';
     });
     h += '</tbody></table></div></div><div class="panel"><h2>The other lords</h2><p class="dim">None of them can fuse. Each was given a different gift, and plays by it.</p>';
     S.bots.forEach((b, i) => { const P = F.PERS[b.pers]; h += '<div class="rival-card" data-act="focus:' + b.hold + '"><img src="art/p/b' + i + '.jpg" alt="" loading="lazy" onerror="this.remove()"><span class="grow"><b style="color:' + b.color + '">' + esc(F.bn(b)) + '</b> <span class="dim">' + P.label + '</span><small><b>' + P.talent + '.</b> ' + P.tdesc + '</small></span></div>'; });
     h += '</div><div class="panel"><h2>Diplomacy</h2><p class="dim">A pact stops a lord from attacking your hold and sites for ' + F.PACTDAYS + ' days, and stops you attacking theirs. Peaceful lords sign easily. Raiders only sign with a much stronger lord.</p>';
     for (const b of S.bots) {
+      if (b.dead) continue;
       const left = F.pactLeft(b.id), will = F.pactWill(b), c = F.pactCost(b);
       h += '<div class="row between hero"><span class="grow"><i class="dot" style="background:' + b.color + '"></i><b>' + esc(F.bn(b)) + '</b> <span class="dim">' + F.PERS[b.pers].label + (b.grudge > 0 ? ', holds a grudge' : '') + '</span></span>' +
         (left > 0 ? '<span class="tag ok">pact ' + secs(left) + '</span>' : '<button class="sm' + (will ? ' go' : '') + '" data-act="pact:' + b.id + '"' + dis(!will || S.gold < c) + '>' + (will ? 'Pact ' + F.fmt(c) + 'g' : 'Refuses') + '</button>') + '</div>';

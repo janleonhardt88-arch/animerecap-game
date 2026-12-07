@@ -217,7 +217,7 @@
   };
   F.RANKG = [0, 200, 1500, 12000, 90000, 600000, 4000000];
   F.RENREQ = [0, 0, 0, 25, 80, 200, 450];
-  F.growReq = () => { const r = S.b.hall; return { gold: F.RANKG[r], g: Math.min(4, r - 1), n: 20 * r, lair: r - 1, renown: F.RENREQ[r] }; };
+  F.growReq = () => { const r = S.b.hall; return { gold: F.RANKG[r], g: Math.min(4, r - 1), n: 20 * r, lair: r === 1 ? 0 : -1, renown: F.RENREQ[r] }; };
   F.canGrow = function () {
     if (S.b.hall >= 7) return false;
     const q = F.growReq();
@@ -333,6 +333,7 @@
   };
   F.send = function (id, heroId, frac, lead) {
     const e = ent(id); if (!e || id === 'h0') return 'Pick a target on the map.';
+    if (e.kind === 'hold' && bot(e.owner).dead) return 'Nothing is left there but ash.';
     const hero = S.heroes.find(h => h.id === heroId && !h.busy); if (!hero) return 'Pick a hero who is at home.';
     if (e.kind === 'hold' && S.day <= F.PROTECT) return 'Holds are warded until day ' + (F.PROTECT + 1) + '.';
     if ((e.kind === 'hold' && F.hasPact(e.owner)) || (e.kind === 'node' && S.ent[id].owner && F.hasPact(S.ent[id].owner))) return 'You have a pact with ' + F.ownerName(e.kind === 'hold' ? e.owner : S.ent[id].owner) + '.';
@@ -456,6 +457,27 @@
       if (p.owner === 'p') F.fire('report', { kind: 'node', e, snap, win: false, title: 'Repelled at the ' + e.name, r, lost: before - F.count(p.army), sent: before, loot: [] });
     }
   }
+  // Only the Lord in person can tear down a rival's hold. Each win he leads razes it one rank (two if the
+  // defenders are routed); a win against a Camp ends that lord for good.
+  F.canRaze = b => !!b && !b.dead;
+  function razeHold(p, b, r) {
+    const e = ent(b.hold);
+    if (b.rank <= 1) {
+      b.dead = true; b.army = F.army(); b.gold = 0; b.renown = Math.round(b.renown * 0.5);
+      for (const q of S.parties) if (q.owner === b.id) { q.army = F.army(); }
+      for (const n of W.nodes) if (S.ent[n.id].owner === b.id) S.ent[n.id] = { owner: null, army: F.monsterArmy(n.type, F.NODEPOW[n.tier], rnd) };
+      const ren = 20 + Math.round(b.renown * 0.3);
+      F.gainRenown(ren); S.stats.razed = (S.stats.razed || 0) + 1;
+      F.log('You burned ' + e.name + ' to the ground. ' + F.bn(b) + ' is finished. +' + ren + ' renown.', 'me');
+      F.fire('toast', F.bn(b) + ' is destroyed. +' + ren + ' renown');
+      F.emit('rivalDestroyed', { bot: b, e });
+      return;
+    }
+    const routed = r.ratio > 2.5, drop = Math.min(b.rank - 1, routed ? 2 : 1);
+    b.rank -= drop; b.razed = (b.razed || 0) + drop; b.ruinUntil = S.clock + F.DAY * 2;   // rubble takes two days to clear
+    F.log('You razed ' + e.name + ': it falls to a ' + F.RANKS[b.rank] + '.' + (b.rank === 1 ? ' One more victory and ' + F.bn(b) + ' is finished.' : ''), 'me');
+    F.emit('holdRazed', { bot: b, e, drop });
+  }
   function fightHold(p, e) {
     const dOwner = e.owner; if (dOwner === p.owner) return;
     const defB = dOwner === 'p' ? null : bot(dOwner);
@@ -465,6 +487,7 @@
     const r = F.battle(p.army, c.am, defArmy, c.dm, rnd, tactOf(p));
     F.loss(p.army, r.aL, rnd); F.loss(defArmy, Math.min(0.6, r.dL), rnd);
     let take = 0;
+    if (r.win && p.owner === 'p' && p.lord && defB) razeHold(p, defB, r);
     if (r.win) {
       if (defB) { take = defB.gold * 0.2; defB.gold -= take; defB.shield = F.DAY; defB.hurtDay = S.day; } else { take = S.gold * 0.2; S.gold -= take; S.shield = F.DAY; S.hurtDay = S.day; }
       const ren = 3 + 2 * (defB ? defB.rank : S.b.hall);
@@ -556,7 +579,7 @@
   function botThink(b) {
     const P = F.PERS[b.pers], r = b.rank;
     const cost = r < 7 ? F.RANKG[r] * 1.4 / P.build : Infinity;
-    const ready = b.maxLair >= r - 1 && b.renown >= F.RENREQ[r];
+    const ready = (r > 1 || b.maxLair >= 0) && b.renown >= F.RENREQ[r] && !(b.ruinUntil > S.clock);
     if (r < 7 && ready && b.gold >= cost) { b.gold -= cost; b.rank++; rankReached(b.id, b.rank); return; }
     const reserve = ready && b.gold > cost * 0.4 ? cost : 0;
     const budget = (b.gold - reserve) * 0.7 * (b.pers === 'rusher' ? 0.55 : 1);   // Imre: replacements are dear
@@ -588,9 +611,9 @@
       if (sc > bs) { bs = sc; best = e; }
     }
     if (S.day > F.PROTECT && rnd() < P.aggr * 0.3 + (b.grudge > 0 ? 0.5 : 0)) {
-      const topRen = Math.max(...S.bots.map(x => x.renown));
+      const topRen = Math.max(...S.bots.filter(x => !x.dead).map(x => x.renown));
       const cands = (S.shield > 0 || F.hasPact(b.id) ? [] : [{ id: 'h0', def: F.garrisonDef(), w: b.grudge > 0 ? 3 : S.renown >= topRen ? 2 : 1 }])
-        .concat(S.bots.filter(x => x !== b && !(x.shield > 0)).map(x => ({ id: x.hold, def: F.pow(x.army) * F.bDef(x), w: 1 })));
+        .concat(S.bots.filter(x => x !== b && !x.dead && !(x.shield > 0)).map(x => ({ id: x.hold, def: F.pow(x.army) * F.bDef(x), w: 1 })));
       for (const c of cands) {
         const hurt = b.pers === 'opportunist' && hurtToday(c.id);
         if (targeted(c.id) || c.def > pp * (hurt ? 1.05 : 0.75)) continue;
@@ -605,6 +628,7 @@
   }
   function botSieges() {
     for (const b of S.bots) {
+      if (b.dead) continue;
       const E = F.siegeBase(S.day) * (0.3 + 0.08 * b.rank), def = F.pow(b.army) * F.bDef(b);
       if (b.pers === 'merchant') {   // Tadeo: pays the horde off, loses men when the purse is empty
         if (def >= E) { b.gold += E * 3; b.renown += 2; }
@@ -617,7 +641,7 @@
     // The race stays a race: the crowd backs whoever chases the leader. Rivals close part of the renown gap each dawn,
     // the strongest of them aiming past the player by the end of the trial.
     const AIM = [0.8, 0.68, 0.56, 0.45, 0.35], late = 1 + 0.008 * S.day;
-    S.bots.slice().sort((a, b) => b.renown - a.renown).forEach((b, i) => {
+    S.bots.filter(b => !b.dead).sort((a, b) => b.renown - a.renown).forEach((b, i) => {
       const gap = S.renown * AIM[i] * late * F.mul('rivalChase') - b.renown;
       if (gap > 0) b.renown += Math.round(gap * 0.3);
     });
@@ -651,7 +675,8 @@
   F.standings = function () {
     const rows = [{ who: 'p', name: 'You', hold: 'Fusehold', rank: S.b.hall, renown: S.renown, power: F.power(), color: '#f2c14e' }]
       .concat(S.bots.map(b => ({ who: b.id, name: F.bn(b), hold: ent(b.hold).name, rank: b.rank, renown: b.renown, power: F.bPow(b), color: b.color, pers: F.PERS[b.pers].label })));
-    rows.sort((a, b) => (b.renown + b.rank * 15) - (a.renown + a.rank * 15));
+    rows.forEach(r => { const b = r.who !== 'p' && bot(r.who); if (b && b.dead) { r.dead = true; r.rank = 0; } });
+    rows.sort((a, b) => (!!a.dead - !!b.dead) || (b.renown + b.rank * 15) - (a.renown + a.rank * 15));
     return rows;
   };
 
@@ -710,7 +735,7 @@
     S.goods.blade[0] += F.workRate('forge') * dt; S.goods.potion[0] += F.workRate('alchemy') * dt;
     for (const g in S.sat) S.sat[g] = Math.min(1, S.sat[g] + dt * 0.004 * (1 + 0.3 * S.b.market));
     if (S.shield > 0) S.shield -= dt;
-    for (const b of S.bots) { if (b.shield > 0) b.shield -= dt; botIncome(b, dt); b.think -= dt; if (b.think <= 0) { b.think = 2 + rnd(); botThink(b); } }
+    for (const b of S.bots) { if (b.dead) continue; if (b.shield > 0) b.shield -= dt; botIncome(b, dt); b.think -= dt; if (b.think <= 0) { b.think = 2 + rnd(); botThink(b); } }
     for (const e of W.lairs) { const st = S.ent[e.id]; if (st.cd > 0) st.cd -= dt; }
     for (const p of S.parties.slice()) {
       if (F.paused) break;
