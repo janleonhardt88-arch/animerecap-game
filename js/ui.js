@@ -60,8 +60,14 @@
     for (const t of TABS) $('t-' + t).classList.toggle('dotted', (t === 'lord' && F.spFree() > 0) || F.ui.badges.some(b => b.tab === t && safe(b.fn)) || F.ui.subs.some(x => x.tab === t && x.badge && safe(x.badge)));
     $('hBar').style.width = (S.t / F.DAY * 100).toFixed(1) + '%';
   }
+  const LSTATE = { home: ['At home', 'fusion answers you'], away: ['In the field', 'nothing fuses until you return'], hurt: ['Wounded', 'fusion is silent'] };
+  function lordChip() {
+    const st = F.lordState(), L = LSTATE[st], lp = st === 'away' && S.parties.find(q => q.id === S.lordParty);
+    return '<button class="lord-chip ' + st + '" data-act="' + (lp ? 'focusp:' + lp.id : 'tab:lord') + '"><img src="art/p/lord.jpg" alt="" onerror="this.remove()"><span class="grow"><b>You, Lord of Fusehold</b> <span class="dim">level ' + S.lvl + '</span><small>' + L[0] + ' · ' +
+      (st === 'hurt' ? L[1] + ' for ' + secs(F.lordHurt()) : lp ? (lp.mode === 'go' ? 'marching on ' + esc(W.byId[lp.target].name) : 'riding home') + ', ' + secs(F.eta(lp)) : L[1]) + '</small></span></button>';
+  }
   function strip() {
-    let h = '';
+    let h = lordChip();
     const inc = S.parties.filter(p => p.target === 'h0' && p.mode === 'go');
     for (const p of inc.slice(0, 2)) {
       const m = p.owner === 'm' ? 1 : F.bMult(F.bot(p.owner));
@@ -86,14 +92,17 @@
     const e = W.byId[sel.id]; return { x: (e.x + 0.5) * F.TS, y: (e.y + 0.5) * F.TS };
   }
   function composeHTML(e) {
-    const pr = F.predict(e.id, comp.frac, comp.hero), [label, cls] = odds(pr.ratio);
+    const can = F.canChannel(), lead = !!comp.lead && can, pr = F.predict(e.id, comp.frac, comp.hero, lead), [label, cls] = odds(pr.ratio);
     let h = '<div class="sub">Hero</div><div class="row">';
     for (const hr of S.heroes) h += '<button class="chip' + (hr.id === comp.hero ? ' on' : '') + '" data-act="chero:' + hr.id + '"' + dis(hr.busy) + '>' + esc(hr.name) + ' <span class="dim">L' + hr.lvl + ' ' + F.TRAITS[hr.trait].name + '</span></button>';
     h += '</div><div class="sub">Troops to send</div><div class="row">';
     for (const f of [0.25, 0.5, 0.75, 1]) h += '<button class="chip' + (f === comp.frac ? ' on' : '') + '" data-act="cfrac:' + f + '">' + (f * 100) + '%</button>';
     h += '</div><div class="pred"><div><span class="dim">Your party</span><b>' + F.fmt(pr.A) + '</b><span class="dim">' + F.fmt(pr.n) + ' troops</span></div><div><span class="dim">Enemy</span><b>' + F.fmt(pr.D) + '</b><span class="dim">' + secs(pr.eta) + ' march</span></div><div><span class="tag ' + cls + '">' + label + '</span></div></div>';
-    h += '<p class="dim">Troops you send are not at home to defend Fusehold until they return.</p>';
-    h += '<div class="row"><button class="grow" data-act="cancel">Cancel</button><button class="grow go" data-act="send"' + dis(!pr.n) + '>Send party</button></div>';
+    h += '<div class="sub">Who leads</div><div class="row"><button class="chip' + (lead ? '' : ' on') + '" data-act="clead:0">The hero alone</button><button class="chip lead' + (lead ? ' on' : '') + '" data-act="clead:1"' + dis(!can) + '>You, in person <span class="dim">+' + Math.round(F.lordLead() * 100) + '%</span></button></div>';
+    h += '<p class="dim">' + (lead ? 'With you at the front the party hits ' + Math.round(F.lordLead() * 100) + '% harder and you learn three times as fast. But nothing fuses until you are home, Fusehold loses your +' + Math.round(F.lordAura() * 100) + '% on the wall, and a routed party brings you back wounded.'
+      : !can ? (F.lordHurt() ? 'You are wounded and cannot ride yet.' : 'You are already in the field with another party.') + ' Troops you send are not at home to defend Fusehold.'
+      : 'Troops you send are not at home to defend Fusehold until they return.') + '</p>';
+    h += '<div class="row"><button class="grow" data-act="cancel">Cancel</button><button class="grow go" data-act="send"' + dis(!pr.n) + '>' + (lead ? 'Ride out' : 'Send party') + '</button></div>';
     return h;
   }
   function sheetHTML() {
@@ -101,7 +110,7 @@
     if (sel.kind === 'party') {
       const p = S.parties.find(q => q.id === sel.id); if (!p) { sel = null; return ''; }
       const own = p.owner === 'p', tgt = W.byId[p.target];
-      h += '<h2>' + (own ? 'Your party' + (F.heroOf(p) ? ' under ' + esc(F.heroOf(p).name) : '') : p.owner === 'm' ? 'Monster horde' : esc(F.bn(F.bot(p.owner))) + "'s army") + '</h2>';
+      h += '<h2>' + (own ? (p.lord ? 'You ride with this party' : 'Your party') + (F.heroOf(p) ? ' under ' + esc(F.heroOf(p).name) : '') : p.owner === 'm' ? 'Monster horde' : esc(F.bn(F.bot(p.owner))) + "'s army") + '</h2>';
       h += '<p>' + (p.mode === 'go' ? 'Marching to ' + esc(tgt.name) : 'Returning home') + ', ' + secs(F.eta(p)) + ' left. ' + F.fmt(F.count(p.army)) + ' troops, ' + F.fmt(F.pow(p.army)) + ' raw power.</p>';
       h += tiersRow(p.army);
       if (own && p.mode === 'go') h += '<button data-act="recall:' + p.id + '">Recall</button>';
@@ -114,7 +123,7 @@
         return h + '<h2>Fusehold <span class="dim">your ' + F.RANKS[S.b.hall] + '</span></h2><p>Defense at home: <b>' + F.fmt(F.garrisonDef()) + '</b>. Walls and towers add ' + Math.round((F.dMult() / F.pMult() - 1) * 100) + '%.</p><button class="go" data-act="tab:hold">Open the hold</button>';
       }
       const b = F.bot(e.owner), ward = S.day <= F.PROTECT, sh = b.shield > 0;
-      h += '<h2 style="color:' + b.color + '">' + esc(e.name) + '</h2><p>' + esc(F.bn(b)) + ', ' + F.PERS[b.pers].label.toLowerCase() + '. A ' + F.RANKS[b.rank] + ' with ' + b.renown + ' renown.</p>';
+      h += '<h2 style="color:' + b.color + '">' + esc(e.name) + '</h2><p>' + esc(F.bn(b)) + ', ' + F.PERS[b.pers].label.toLowerCase() + '. A ' + F.RANKS[b.rank] + ' with ' + b.renown + ' renown.</p><p class="talent"><b>' + F.PERS[b.pers].talent + '.</b> ' + F.PERS[b.pers].tdesc + '</p>';
       h += '<p>Defense at home: <b>' + F.fmt(F.pow(b.army) * F.bDef(b)) + '</b>, mostly ' + F.SPECIES[b.type].name + ' ' + svg(b.type) + '. Sacking it takes 20% of their gold.</p>';
       h += ward ? '<p class="dim">Warded until day ' + (F.PROTECT + 1) + '.</p>' : sh ? '<p class="dim">Shielded for ' + secs(b.shield) + ' after a recent sack.</p>' : '<button class="go" data-act="compose">Attack</button>';
       return h;
@@ -169,9 +178,11 @@
   }
   function vArmy() {
     const cap = F.fuseCap();
-    let h = '<div class="panel"><div class="row between"><h2>Fusion</h2><span class="tag">' + F.troopsTotal() + ' / ' + F.cap() + ' troops</span></div>' +
+    const ch = F.canChannel();
+    let h = '<div class="panel"><div class="row between"><h2>Your gift: Fusion</h2><span class="tag">' + F.troopsTotal() + ' / ' + F.cap() + ' troops</span></div>' +
+      '<div class="gift ' + F.lordState() + '"><img src="art/p/lord.jpg" alt="" onerror="this.remove()"><span>' + (ch ? 'No other lord can do this. It works wherever you stand, so it works here, while you are home.' : F.lordHurt() ? '<b>You are wounded.</b> Nothing fuses for another ' + secs(F.lordHurt()) + '.' : '<b>You are in the field.</b> Nothing fuses in Fusehold until you ride back.') + '</span></div>' +
       '<p class="dim">2 Common fuse into 1 Uncommon, then 3, 4, 5, 6 and 7 per step. Each step is about 30% stronger than what went in and frees barracks space. Your ' + F.RANKS[S.b.hall] + ' can fuse up to <b style="color:' + F.TCOL[cap] + '">' + F.TIERS[cap] + '</b>.</p>' +
-      (F.autoFuse() ? '' : '<button class="fuse" data-act="fuse"' + dis(!F.canFuse(S.troops)) + '>Fuse all troops</button>') +
+      (F.autoFuse() ? '' : '<button class="fuse" data-act="fuse"' + dis(!ch || !F.canFuse(S.troops)) + '>Fuse all troops</button>') +
       '<div class="auto-row"><span class="auto-k">Auto-fuse</span><div class="seg mini"><button class="' + (F.autoFuse() ? 'on' : '') + '" data-act="autofuse:1">On</button><button class="' + (F.autoFuse() ? '' : 'on') + '" data-act="autofuse:0">Off</button></div></div>' +
       '<div class="auto-row"><span class="auto-k">Auto-recruit<small>share of new gold spent on ' + F.SPECIES[S.starter].name + '</small></span><div class="seg mini">' +
       [0, 0.25, 0.5, 0.75, 1].map(v => '<button class="' + (F.autoBuy() === v ? 'on' : '') + '" data-act="autobuy:' + v + '">' + (v ? Math.round(v * 100) + '%' : 'Off') + '</button>').join('') + '</div></div>' +
@@ -254,7 +265,9 @@
       const hold = W.holds.find(x => x.owner === r.who), seen = F.seen(hold.x + 0.5, hold.y + 0.5);
       h += '<tr' + (r.who === 'p' ? ' class="me"' : '') + ' data-act="focus:' + hold.id + '"><td>' + (i + 1) + '</td><td><i class="dot" style="background:' + r.color + '"></i>' + esc(r.name) + (r.pers ? ' <span class="dim">' + r.pers + '</span>' : '') + '</td><td>' + F.RANKS[r.rank] + (seen ? '' : ' <span class="dim">unscouted</span>') + '</td><td class="n">' + F.fmt(r.renown) + '</td><td class="n">' + (r.who === 'p' || seen ? F.fmt(r.power) : '?') + '</td></tr>';
     });
-    h += '</tbody></table></div></div><div class="panel"><h2>Diplomacy</h2><p class="dim">A pact stops a lord from attacking your hold and sites for ' + F.PACTDAYS + ' days, and stops you attacking theirs. Peaceful lords sign easily. Raiders only sign with a much stronger lord.</p>';
+    h += '</tbody></table></div></div><div class="panel"><h2>The other lords</h2><p class="dim">None of them can fuse. Each was given a different gift, and plays by it.</p>';
+    S.bots.forEach((b, i) => { const P = F.PERS[b.pers]; h += '<div class="rival-card" data-act="focus:' + b.hold + '"><img src="art/p/b' + i + '.jpg" alt="" loading="lazy" onerror="this.remove()"><span class="grow"><b style="color:' + b.color + '">' + esc(F.bn(b)) + '</b> <span class="dim">' + P.label + '</span><small><b>' + P.talent + '.</b> ' + P.tdesc + '</small></span></div>'; });
+    h += '</div><div class="panel"><h2>Diplomacy</h2><p class="dim">A pact stops a lord from attacking your hold and sites for ' + F.PACTDAYS + ' days, and stops you attacking theirs. Peaceful lords sign easily. Raiders only sign with a much stronger lord.</p>';
     for (const b of S.bots) {
       const left = F.pactLeft(b.id), will = F.pactWill(b), c = F.pactCost(b);
       h += '<div class="row between hero"><span class="grow"><i class="dot" style="background:' + b.color + '"></i><b>' + esc(F.bn(b)) + '</b> <span class="dim">' + F.PERS[b.pers].label + (b.grudge > 0 ? ', holds a grudge' : '') + '</span></span>' +
@@ -331,22 +344,23 @@
     switch (k) {
       case 'tab': tab = v; resetArm = false; showTab(); break;
       case 'pick': F.pick(v); $('start').hidden = true; centerHome(); save(); break;
-      case 'fuse': if (!F.fuse().made) err = 'Nothing to fuse yet.'; break;
+      case 'fuse': if (!F.canChannel()) err = 'Only you can fuse, and you are not there.'; else if (!F.fuse().made) err = 'Nothing to fuse yet.'; break;
       case 'rec': { const [t, n] = v.split(','); err = F.recruit(t, n === 'max' ? 'max' : +n); break; }
       case 'wrec': err = F.recruitWorkers(v === 'max' ? 'max' : +v); break;
-      case 'wfuse': if (!F.fuseWorkers()) err = 'Nothing to fuse yet.'; break;
+      case 'wfuse': if (!F.canChannel()) err = 'Only you can fuse, and you are not there.'; else if (!F.fuseWorkers()) err = 'Nothing to fuse yet.'; break;
       case 'build': err = F.build(v); if (!err) toast(F.BLD[v].name + ' is now level ' + S.b[v]); break;
       case 'grow': err = F.grow(); break;
       case 'mfuse': { const [m, g] = v.split(','); F.fuseMat(m, +g); break; }
       case 'mbuy': { const [m, n] = v.split(','); err = F.buyMat(m, +n); break; }
-      case 'gfuse': F.fuseGoods(v); break;
+      case 'gfuse': if (!F.canChannel()) err = 'Only you can fuse, and you are not there.'; else F.fuseGoods(v); break;
       case 'sell': { const g = F.sell(v); if (g > 0) toast('Sold for ' + F.fmt(g) + ' gold'); break; }
       case 'hire': err = F.hire(); break;
       case 'desel': sel = null; comp = null; break;
       case 'compose': { const h = S.heroes.find(x => !x.busy); if (!h) { err = 'Every hero is out. Wait for a party to return, or hire another hero.'; break; } comp = { target: sel.id, hero: h.id, frac: 0.5 }; break; }
       case 'chero': if (comp) comp.hero = +v; break;
       case 'cfrac': if (comp) comp.frac = +v; break;
-      case 'send': if (comp) { err = F.send(comp.target, comp.hero, comp.frac); if (!err) { toast('Party sent'); comp = null; } } break;
+      case 'clead': if (comp) comp.lead = v === '1'; break;
+      case 'send': if (comp) { err = F.send(comp.target, comp.hero, comp.frac, !!comp.lead && F.canChannel()); if (!err) { toast(comp.lead ? 'You ride out. Fusion sleeps until you return.' : 'Party sent'); comp = null; } } break;
       case 'cancel': comp = null; break;
       case 'recall': F.recall(+v); toast('Party recalled'); break;
       case 'focus': { const e = W.byId[v]; tab = 'map'; showTab(); sel = { kind: 'ent', id: v }; comp = null; centerOn(e.x + 0.5, e.y + 0.5); break; }

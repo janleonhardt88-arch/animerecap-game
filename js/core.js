@@ -107,11 +107,12 @@ var FH = {};
     { name: 'Osk Bellan', title: 'Warden', pers: 'opportunist', color: '#5b9be6' }
   ];
   F.PERS = {
-    raider: { label: 'Raider', inc: 1, aggr: .9, build: .7, gold0: 300, def: 1 },
-    merchant: { label: 'Merchant', inc: 1.35, aggr: .15, build: .85, gold0: 300, def: 1 },
-    rusher: { label: 'Old money', inc: 1.15, aggr: .3, build: 1.2, gold0: 900, def: 1 },
-    turtle: { label: 'Fortress', inc: 1, aggr: .05, build: .9, gold0: 300, def: 1.5 },
-    opportunist: { label: 'Opportunist', inc: 1.1, aggr: .5, build: .85, gold0: 400, def: 1 }
+    // Nobody else can fuse. Every rival lord has a talent of their own, and plays by it.
+    raider: { label: 'Raider', inc: .65, aggr: .9, build: .7, gold0: 300, def: 1, talent: 'Blood Tithe', tdesc: 'Poor in gold. Every lair she clears and every hold she sacks swells her warband with fresh fighters.' },
+    merchant: { label: 'Merchant', inc: 1.5, aggr: .15, build: .85, gold0: 300, def: .8, talent: 'Sellswords', tdesc: 'His army is hired. He buys off the dawn horde instead of fighting it, and a tenth of his men desert every dawn his purse is empty.' },
+    rusher: { label: 'Old money', inc: 1.15, aggr: .3, build: 1.2, gold0: 900, def: 1, talent: 'Inheritance', tdesc: 'Lands with a Rare household guard on day one, but every replacement costs him far more than anyone else.' },
+    turtle: { label: 'Fortress', inc: 1, aggr: 0, build: .9, gold0: 300, def: 2, talent: 'Stonewarden', tdesc: 'Never raids. Her walls count double, and every dawn they hold earns her extra renown.' },
+    opportunist: { label: 'Opportunist', inc: 1.1, aggr: .5, build: .85, gold0: 400, def: 1, talent: 'Carrion Eye', tdesc: 'Watches for wounds. He marches on any hold that was breached or sacked that day, and hits it harder.' }
   };
 
   F.rng = function (seed) {

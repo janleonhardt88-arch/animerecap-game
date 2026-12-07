@@ -59,3 +59,11 @@ To play on a phone, enable GitHub Pages for this repository (Settings, Pages, de
 | `js/art.js` | Terrain, map sprites and the hold scene, drawn on canvas |
 | `js/ui.js` | Panels, map camera and touch input, modals, saving |
 | `tools/sim-test.js` | Headless 30-day balance test: `node tools/sim-test.js [seed] [greedy\|idle]` |
+
+## v6: the Lord at the centre
+
+- **Fusion is yours alone.** It only works while you are home and unhurt. No rival can fuse.
+- **Lead in person.** In the send sheet pick "You, in person": the party hits 25% + 2%/level harder and you earn triple lord XP, but nothing fuses until you return, Fusehold loses your wall aura (10% + 1%/level), and a routed party leaves you wounded for 120 s.
+- **Rival talents.** Vesna (Blood Tithe: victories recruit for her), Tadeo (Sellswords: buys off hordes, deserters when broke), Imre (Inheritance: Rare guard on day one, dear replacements), Lio (Stonewarden: double walls, never raids, extra renown per dawn held), Osk (Carrion Eye: marches on holds breached or sacked that day).
+- Auto-recruit and "?" help buttons on panels (Army tab).
+- New API: `F.send(id, hero, frac, lead)`, `F.canChannel()`, `F.lordState()`, events `lordHome`, `lordWounded`; `party.lord` in `battleCalc`.

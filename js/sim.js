@@ -48,6 +48,7 @@
       const b = { id: 'b' + i, name: d.name, title: d.title, pers: d.pers, color: d.color, type: F.TYPES[(i + 1) % 4],
         hold: 'h' + (i + 1), gold: P.gold0, army: F.army(), rank: 1, renown: 0, maxLair: -1, out: 0, think: 1 + rnd() * 2, lvl: 1 };
       b.army[b.type][0] = 12;
+      if (d.pers === 'rusher') b.army[b.type][2] = 10;   // Inheritance: a Rare household guard
       S.bots.push(b);
     });
     const h = ent('h0'); reveal(h.x + 0.5, h.y + 0.5, F.visionR());
@@ -130,7 +131,7 @@
     return { made, used };
   };
   F.canFuse = a => F.TYPES.some(t => a[t].some((v, i) => i < F.fuseCap() && v >= F.NEED[i]));
-  F.fuse = function () { const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge') + F.sum('fuseBonus')); if (r.made) { S.stats.fused += r.made; F.fire('fuse', r); } return r; };
+  F.fuse = function () { if (!F.canChannel()) return { made: 0, used: 0, blocked: true }; const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge') + F.sum('fuseBonus')); if (r.made) { S.stats.fused += r.made; F.fire('fuse', r); } return r; };
   F.recruitWorkers = function (n) {
     const room = F.wcap() - F.workCount();
     if (n === 'max') n = Math.min(Math.floor(S.gold / 5), room);
@@ -140,6 +141,7 @@
   };
   F.canFuseWorkers = () => S.workers.some((v, i) => i < 4 && v >= F.WNEED[i]);
   F.fuseWorkers = function () {
+    if (!F.canChannel()) return 0;
     let made = 0;
     for (let i = 0; i < 4; i++) { const n = Math.floor(S.workers[i] / F.WNEED[i]); if (n) { S.workers[i] -= n * F.WNEED[i]; S.workers[i + 1] += n; made += n; } }
     if (made) F.fire('fuse', { made, used: 0 });
@@ -250,6 +252,7 @@
   F.price = (g, t) => F.GOODS[g].price[t] * S.sat[g] * F.trend(g) * (1 + 0.06 * S.b.market) * (1 + 0.08 * F.sk('trade')) * F.mul('price') * (S.day >= 8 ? 0.85 : 1);
   F.goodsValue = g => { let v = 0; for (let t = 0; t < 7; t++) v += Math.floor(S.goods[g][t]) * F.price(g, t); return v; };
   F.fuseGoods = function (g) {
+    if (!F.canChannel()) return 0;
     let made = 0;
     for (let t = 0; t < 6; t++) { const n = Math.floor(Math.floor(S.goods[g][t]) / 2); if (n) { S.goods[g][t] -= n * 2; S.goods[g][t + 1] += n; made += n; } }
     return made;
@@ -306,16 +309,29 @@
   };
   // Every battle that involves the player passes through here. Modules may change c.am (attack multiplier) and c.dm (defense multiplier).
   // c.side: 'attack' (your party), 'defend' (a rival attacks Fusehold), 'siege' (a horde). c.preview is true for odds shown before sending.
+  // The Lord. Fusion is your gift alone and only works where you stand: at home, unhurt.
+  // Lead a party in person and it fights far harder and you learn faster, but nothing fuses until you are back,
+  // the hold loses your presence on the wall, and a routed party leaves you wounded.
+  F.lordAway = () => !!S.lordParty;
+  F.lordHurt = () => S.lordHurt > 0 ? S.lordHurt : 0;
+  F.canChannel = () => !S.lordParty && !(S.lordHurt > 0);
+  F.lordLead = () => 0.25 + 0.02 * S.lvl;      // attack bonus when you lead
+  F.lordAura = () => 0.10 + 0.01 * S.lvl;      // defense bonus while you are home
+  F.lordState = () => S.lordHurt > 0 ? 'hurt' : S.lordParty ? 'away' : 'home';
+  F.on('battleCalc', c => {
+    if (c.side === 'attack') { if (c.party && c.party.lord) c.am *= 1 + F.lordLead(); }
+    else if (F.canChannel()) c.dm *= 1 + F.lordAura();
+  });
   function bctx(side, kind, e, party, hero, am, dm, preview) { return F.emit('battleCalc', { side, kind, e, party, hero, am, dm, preview: !!preview }); }
-  F.predict = function (id, frac, heroId) {
+  F.predict = function (id, frac, heroId, lead) {
     const hero = S.heroes.find(h => h.id === heroId);
     const part = F.take(F.cloneArmy(S.troops), frac), tg = F.targetArmy(id);
-    const c = bctx('attack', W.byId[id].kind, W.byId[id], { army: part, owner: 'p' }, hero, F.pMult() * F.heroMult(hero) * (W.byId[id].kind === 'hold' ? 1 + 0.3 * F.sk('warlord') : 1), tg.mult, true);
+    const c = bctx('attack', W.byId[id].kind, W.byId[id], { army: part, owner: 'p', lord: !!lead && F.canChannel() }, hero, F.pMult() * F.heroMult(hero) * (W.byId[id].kind === 'hold' ? 1 + 0.3 * F.sk('warlord') : 1), tg.mult, true);
     const A = F.effPow(part, tg.army, c.am, tactBonus(hero));
     const D = F.effPow(tg.army, part, c.dm);
     return { A, D, ratio: D > 0 ? A / D : 99, n: F.count(part), eta: F.pathTime(cachedPath('h0', id), F.partySpeed(part, hero) * F.pSpeed(hero)) };
   };
-  F.send = function (id, heroId, frac) {
+  F.send = function (id, heroId, frac, lead) {
     const e = ent(id); if (!e || id === 'h0') return 'Pick a target on the map.';
     const hero = S.heroes.find(h => h.id === heroId && !h.busy); if (!hero) return 'Pick a hero who is at home.';
     if (e.kind === 'hold' && S.day <= F.PROTECT) return 'Holds are warded until day ' + (F.PROTECT + 1) + '.';
@@ -325,7 +341,9 @@
     if (e.kind === 'lair' && S.ent[id].cd > 0) return 'This lair is empty for now.';
     const army = F.take(S.troops, frac);
     if (!F.count(army)) { F.add(S.troops, army); return 'No troops at home.'; }
-    hero.busy = true; makeParty('p', army, 'h0', id, hero);
+    if (lead && !F.canChannel()) { F.add(S.troops, army); return S.lordHurt > 0 ? 'You are wounded and cannot ride yet.' : 'You are already in the field.'; }
+    hero.busy = true; const p = makeParty('p', army, 'h0', id, hero);
+    if (lead) { p.lord = true; S.lordParty = p.id; S.stats.led = (S.stats.led || 0) + 1; }
     return null;
   };
   function turnBack(p) {
@@ -353,14 +371,24 @@
     return false;
   }
   const ownerType = o => o === 'p' ? S.starter : bot(o).type;
-  function attMult(p) { return p.owner === 'p' ? F.pMult() * F.heroMult(F.heroOf(p)) : F.bMult(bot(p.owner)); }
+  // Rival talents. Nobody but the player can fuse; each rival lord plays by a gift of their own.
+  function bloodTithe(b, share) {   // Vesna: victories recruit for her
+    if (b.pers !== 'raider') return;
+    b.army[b.type][Math.max(0, Math.min(5, b.rank - 2))] += Math.max(1, Math.round(F.bCap(b) * share));
+  }
+  const hurtToday = id => id === 'h0' ? S.hurtDay === S.day : (S.bots.find(x => x.hold === id) || {}).hurtDay === S.day;
+  function attMult(p) {
+    if (p.owner === 'p') return F.pMult() * F.heroMult(F.heroOf(p));
+    const b = bot(p.owner);
+    return F.bMult(b) * (b.pers === 'opportunist' && hurtToday(p.target) ? 1.25 : 1);   // Osk: strikes the wounded harder
+  }
   const tactBonus = h => (h && h.trait === 'tactician' ? 0.5 : 0) + 0.15 * F.sk('counter');
   const tactOf = p => p.owner === 'p' ? tactBonus(F.heroOf(p)) : 0;
   function freeHero(p) { const h = F.heroOf(p); if (h) h.busy = false; }
 
   function arrive(p) {
     if (p.mode === 'back') {
-      if (p.owner === 'p') { F.add(S.troops, p.army); freeHero(p); }
+      if (p.owner === 'p') { F.add(S.troops, p.army); freeHero(p); if (p.lord) { S.lordParty = null; F.emit('lordHome', p); } }
       else if (p.owner !== 'm') { const b = bot(p.owner); F.add(b.army, p.army); b.out--; }
       return true;
     }
@@ -369,7 +397,7 @@
     else if (e.kind === 'node') fightNode(p, e, S.ent[e.id]);
     else if (e.kind === 'hold') { if (p.owner === 'm') { siege(p); return true; } fightHold(p, e); }
     if (F.count(p.army) === 0) {
-      if (p.owner === 'p') freeHero(p); else bot(p.owner).out--;
+      if (p.owner === 'p') { freeHero(p); if (p.lord) { S.lordParty = null; S.lordHurt = 120; F.log('Your party was routed. You were carried home wounded: no fusion for a while.', 'bad'); F.fire('toast', 'You are wounded. Fusion is silent until you recover.'); F.emit('lordWounded', p); } } else bot(p.owner).out--;
       return true;
     }
     turnBack(p); return false;
@@ -380,7 +408,7 @@
     const c = p.owner === 'p' ? bctx('attack', 'lair', e, p, F.heroOf(p), attMult(p), 1) : { am: attMult(p), dm: 1 };
     const r = F.battle(p.army, c.am, st.army, c.dm, rnd, tactOf(p));
     F.loss(p.army, r.aL, rnd);
-    if (p.owner === 'p') { heroXp(p, ep); lordXp(ep * 0.3); }
+    if (p.owner === 'p') { heroXp(p, ep); lordXp(ep * (p.lord ? 0.9 : 0.3)); }
     if (r.win) {
       const first = !st.first; if (first) st.first = p.owner;
       st.cd = F.DAY * 2; st.clears++;
@@ -394,7 +422,7 @@
         F.emit('lairCleared', { e, first, loot, hero: h, party: p });   // modules may add loot lines
         F.fire('report', { kind: 'lair', e, snap, win: true, title: e.name + ' cleared', r, lost: before - F.count(p.army), sent: before, loot });
       } else {
-        const b = bot(p.owner); b.gold += F.LAIRPOW[e.tier] * 0.4; b.maxLair = Math.max(b.maxLair, e.tier);
+        const b = bot(p.owner); b.gold += F.LAIRPOW[e.tier] * 0.4; b.maxLair = Math.max(b.maxLair, e.tier); bloodTithe(b, 0.05);
         if (first) b.renown += e.tier + 1;
         if (e.tier >= 2 && F.seen(e.x, e.y)) F.log(F.bn(b) + ' cleared ' + e.name + '.', 'rival');
       }
@@ -409,7 +437,7 @@
     const c = p.owner === 'p' ? bctx('attack', 'node', e, p, F.heroOf(p), attMult(p), 1) : { am: attMult(p), dm: 1 };
     const r = F.battle(p.army, c.am, st.army, c.dm, rnd, tactOf(p));
     F.loss(p.army, r.aL, rnd);
-    if (p.owner === 'p') { heroXp(p, ep); lordXp(ep * 0.3); }
+    if (p.owner === 'p') { heroXp(p, ep); lordXp(ep * (p.lord ? 0.9 : 0.3)); }
     if (r.win) {
       st.owner = p.owner;
       st.army = F.monsterArmy(ownerType(p.owner), Math.max(F.NODEPOW[e.tier], F.pow(p.army) * attMult(p) * 0.3), rnd);
@@ -438,12 +466,12 @@
     F.loss(p.army, r.aL, rnd); F.loss(defArmy, Math.min(0.6, r.dL), rnd);
     let take = 0;
     if (r.win) {
-      if (defB) { take = defB.gold * 0.2; defB.gold -= take; defB.shield = F.DAY; } else { take = S.gold * 0.2; S.gold -= take; S.shield = F.DAY; }
+      if (defB) { take = defB.gold * 0.2; defB.gold -= take; defB.shield = F.DAY; defB.hurtDay = S.day; } else { take = S.gold * 0.2; S.gold -= take; S.shield = F.DAY; S.hurtDay = S.day; }
       const ren = 3 + 2 * (defB ? defB.rank : S.b.hall);
-      if (p.owner === 'p') { take *= 1 + 0.2 * F.sk('plunder'); S.gold += take; F.gainRenown(ren); S.stats.rivalWins++; S.stats.sacks++; F.emit('holdSacked', { e, bot: defB, take }); } else { const ab = bot(p.owner); ab.gold += take; ab.renown += ren; }
+      if (p.owner === 'p') { take *= 1 + 0.2 * F.sk('plunder'); S.gold += take; F.gainRenown(ren); S.stats.rivalWins++; S.stats.sacks++; F.emit('holdSacked', { e, bot: defB, take }); } else { const ab = bot(p.owner); ab.gold += take; ab.renown += ren; bloodTithe(ab, 0.12); }
     }
     if (p.owner === 'p') {
-      heroXp(p, F.pow(defArmy)); lordXp(F.pow(defArmy) * 0.3);
+      heroXp(p, F.pow(defArmy)); lordXp(F.pow(defArmy) * (p.lord ? 0.9 : 0.3));
       F.log(r.win ? 'You sacked ' + e.name + ' and took ' + F.fmt(take) + ' gold.' : 'Your attack on ' + e.name + ' failed.', 'me');
       F.fire('report', { kind: 'hold', e, snap, win: r.win, title: r.win ? e.name + ' sacked' : 'Your attack on ' + e.name + ' failed', r, lost: before - F.count(p.army), sent: before, loot: r.win ? [F.fmt(take) + ' gold', '+' + (3 + 2 * defB.rank) + ' renown', 'Defenders lost ' + F.fmt(defBefore - F.count(defArmy)) + ' troops'] : ['Defenders lost ' + F.fmt(defBefore - F.count(defArmy)) + ' troops'] });
       say(defB, r.win ? 'beaten' : 'won');
@@ -531,7 +559,7 @@
     const ready = b.maxLair >= r - 1 && b.renown >= F.RENREQ[r];
     if (r < 7 && ready && b.gold >= cost) { b.gold -= cost; b.rank++; rankReached(b.id, b.rank); return; }
     const reserve = ready && b.gold > cost * 0.4 ? cost : 0;
-    const budget = (b.gold - reserve) * 0.7;
+    const budget = (b.gold - reserve) * 0.7 * (b.pers === 'rusher' ? 0.55 : 1);   // Imre: replacements are dear
     if (budget > F.DIRECT[0] * 5) {
       let t = 0; for (let i = Math.min(6, r); i >= 0; i--) if (F.DIRECT[i] * 5 <= budget) { t = i; break; }
       let room = F.bCap(b) - F.count(b.army) - botOut(b);
@@ -564,8 +592,9 @@
       const cands = (S.shield > 0 || F.hasPact(b.id) ? [] : [{ id: 'h0', def: F.garrisonDef(), w: b.grudge > 0 ? 3 : S.renown >= topRen ? 2 : 1 }])
         .concat(S.bots.filter(x => x !== b && !(x.shield > 0)).map(x => ({ id: x.hold, def: F.pow(x.army) * F.bDef(x), w: 1 })));
       for (const c of cands) {
-        if (targeted(c.id) || c.def > pp * 0.75) continue;
-        const sc = 30 * c.w + rnd() * 5;
+        const hurt = b.pers === 'opportunist' && hurtToday(c.id);
+        if (targeted(c.id) || c.def > pp * (hurt ? 1.05 : 0.75)) continue;
+        const sc = 30 * c.w * (hurt ? 3 : 1) + rnd() * 5;
         if (sc > bs) { bs = sc; best = ent(c.id); }
       }
     }
@@ -577,8 +606,13 @@
   function botSieges() {
     for (const b of S.bots) {
       const E = F.siegeBase(S.day) * (0.3 + 0.08 * b.rank), def = F.pow(b.army) * F.bDef(b);
-      if (def < E) { F.loss(b.army, 0.25, rnd); if (rnd() < 0.6) F.log('The dawn horde breached ' + ent(b.hold).name + '.', 'rival'); }
-      else { b.gold += E * 3; b.renown += 2; }
+      if (b.pers === 'merchant') {   // Tadeo: pays the horde off, loses men when the purse is empty
+        if (def >= E) { b.gold += E * 3; b.renown += 2; }
+        else if (b.gold >= E * 2) { b.gold -= E * 2; if (rnd() < 0.3) F.log(F.bn(b) + ' paid the dawn horde to walk past.', 'rival'); }
+        else { F.loss(b.army, 0.25, rnd); b.hurtDay = S.day; }
+        if (b.gold < 40 * b.rank) { F.loss(b.army, 0.1, rnd); if (rnd() < 0.5) F.log('Unpaid sellswords are leaving ' + ent(b.hold).name + '.', 'rival'); }
+      } else if (def < E) { F.loss(b.army, 0.25, rnd); b.hurtDay = S.day; if (rnd() < 0.6) F.log('The dawn horde breached ' + ent(b.hold).name + '.', 'rival'); }
+      else { b.gold += E * 3; b.renown += b.pers === 'turtle' ? 5 : 2; }   // Lio: every dawn her walls hold is worth more
     }
     // The race stays a race: the crowd backs whoever chases the leader. Rivals close part of the renown gap each dawn,
     // the strongest of them aiming past the player by the end of the trial.
@@ -645,7 +679,7 @@
   let autoT = 0;
   function autoFuse(dt) {
     autoT += dt; if (autoT < 1.5) return; autoT = 0;
-    if (!F.autoFuse()) { autoBuy(); return; }
+    if (!F.autoFuse() || !F.canChannel()) { autoBuy(); return; }
     if (F.canFuse(S.troops)) { const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge') + F.sum('fuseBonus')); if (r.made) { S.stats.fused += r.made; r.auto = true; F.fire('fuse', r); } }
     for (let i = 0; i < 4; i++) { const n = Math.floor(S.workers[i] / F.WNEED[i]); if (n) { S.workers[i] -= n * F.WNEED[i]; S.workers[i + 1] += n; } }
     for (const g in S.goods) F.fuseGoods(g);
@@ -667,6 +701,8 @@
     S.clock += dt; S.t += dt;
     const hunt = F.huntRate() * dt; S.gold += hunt; lordXp(hunt * 0.6);
     F.lordTick(dt);
+    if (S.lordHurt > 0) { S.lordHurt -= dt; if (S.lordHurt <= 0) { S.lordHurt = 0; F.fire('toast', 'You are back on your feet. Fusion answers again.'); } }
+    if (S.lordParty && !S.parties.some(q => q.id === S.lordParty)) S.lordParty = null;
     autoFuse(dt);
     for (const e of W.nodes) if (S.ent[e.id].owner === 'p') {
       const y = F.nodeRate(e) * dt * (1 + 0.3 * F.sk('prospect')) * F.mul('nodeYield'); if (e.res === 'gold') S.gold += y * 3; else S.mats[e.res][0] += y;
