@@ -1,0 +1,30 @@
+{
+  "style": "Dark ink-and-watercolor storybook illustration on textured paper, visible ink linework, muted earthy palette with gold accents.",
+  "kinds": {
+    "p": "Generate an image, square 1:1, no text, no logos. {style} Bust portrait of {d} Plain dark watercolor wash background.",
+    "t": "Generate an image, square 1:1, no text, no logos. {style} Full-body unit illustration of {d} Simple plain dark wash background.",
+    "s": "Generate an image, tall portrait format 9:16, no text, no logos. {style} The painting fills the whole frame to the edges. Landscape scene without people in the foreground, lower third calm and darker: {d}"
+  },
+  "jobs": [
+    ["p/quillon", "Madam Quillon, a flamboyant auctioneer: elegant middle-aged woman with a huge feathered deep-red hat, sly smile, lace collar, holding a small golden gavel."],
+    ["p/prophet", "the Tide Prophet, eerie high priest of the sea: gaunt old figure in barnacle-crusted dark robes, a crown of driftwood and coral, pale glowing eyes, seaweed in a long grey beard."],
+    ["p/b0", "Vesna Orl, a raider chieftain: fierce woman in her thirties with a scar through one eyebrow, black hair shaved on one side, wolf-fur mantle, daring smirk."],
+    ["p/b1", "Tadeo Kress, a flamboyant merchant baron: plump smiling man with a curled waxed moustache, jeweled hat, many rings, rich orange and teal silk robes."],
+    ["p/b2", "Imre Vask, a wealthy nobleman in his late twenties, polite and cold: slim, pale, slicked dark hair, courteous thin smile, high-collared black coat with silver embroidery."],
+    ["p/b3", "Lio Marrow, a fortress countess: stern woman in her fifties with iron-grey hair in a tight bun, polished steel gorget over a dark blue gown, watchful eyes."],
+    ["p/b4", "Osk Bellan, an opportunist warden: lean weathered man with a crooked half-smile, patchy stubble, mismatched scavenged armor and a patched green hood."],
+    ["t/archer", "a Stagfolk archer: lean ranger wearing a helmet crowned with stag antlers, drawing a tall longbow, quiver, green and brown leathers."],
+    ["t/swift", "a Foxblade duelist: nimble light swordsman in russet leathers with a fox-fur collar and a fox-shaped half mask, two slim curved blades, dashing pose."],
+    ["t/flyer", "an Owlkin night hunter: slender scout with a great cloak of owl feathers spread like wings, an owl-faced helmet, a short javelin, leaping through the air."],
+    ["s/clearing", "an empty forest clearing at first light with a few rough tents, a cold campfire and a half-built wooden fence, mist between tall dark pines."],
+    ["s/hold", "the inner yard of a small wooden palisade fort by day: a timber hall, a watchtower, a smoking forge, banners, carts and barrels."],
+    ["s/night", "a campfire inside a wooden palisade at night under a huge starry sky, warm firelight on log walls, a watchtower silhouette."],
+    ["s/battlefield", "a muddy field at grey dawn after a skirmish: broken spears stuck in the ground, torn banners on poles, scattered shields, crows, a wooden fort far away."],
+    ["s/coast", "a bleak misty shore at dawn where a dark tide rolls in, strange silhouettes far out in the fog, jagged rocks and wrecked boats."],
+    ["s/exchange", "the inside of a grand auction hall and market: high timber beams, hanging lanterns, stalls with crates and scales, an auctioneer podium."],
+    ["s/shrine", "an ancient mossy stone shrine deep in a forest with a faintly glowing golden crystal on the altar, candles, hanging charms and shafts of light."],
+    ["s/storm", "a thunderstorm over a wooden palisade fort at night: lightning, driving rain, torches guttering on the wall, dark shapes far beyond."],
+    ["s/throne", "a great timber and stone hall with long banners and tall windows, an empty carved wooden throne on a dais lit by a single beam of light."],
+    ["s/void", "a dreamlike pale void between worlds: vast white mist with a giant golden crystal floating above still water and faint rings of light."]
+  ]
+}
