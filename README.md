@@ -22,7 +22,7 @@ Inspired by the "lord with a synthesis talent" story genre. All names and creatu
 - **Saga:** a prologue, six acts and an epilogue in 42 illustrated scenes with choices, bonds with your lieutenants (Kaya, Brann, Henk), act objectives with rewards and a final boss horde, the Tide Prophet.
 - **Career:** the Arbiter judges every trial and pays Legacy. Ten titles, 18 permanent boons, seven harder realms, six origins and 14 achievements carry over between trials. Retire early from day 10.
 - **Arcana:** cultivate Body and Spirit through eight stages, learn six manuals from fragments, cast seven spells, teach heroes skills, draw summon cards and collect the Tidebreaker set.
-- **Warfare:** hordes have eight traits that specific towers counter. A Lookout forecasts the next tide, you choose the tower loadout and a stance, three strongholds guard the blueprints for higher hold ranks, and you can counter-raid.
+- **Warfare:** hordes have eight traits that specific towers counter. A Lookout forecasts the next tide, you choose the tower loadout and a stance, three strongholds hold optional blueprints (wall plans give +8% home defense each; nothing gates hold growth), and you can counter-raid.
 - **Exchange and chat:** auction your goods and bid on other lords' lots, run schemes with a shady broker, and answer the island chat to build Buzz.
 - **A real race:** hordes scale with your own strength, and rivals close in on the leader every dawn.
 - **Battle view:** every fight plays out as a short animated scene. Characters have drawn portraits with moods.

@@ -29,9 +29,9 @@
   const BOSS_EXTRA = ['giants', 'skyborne', 'ironhide', 'frenzied', 'tunnelers', 'mutating'];
   const MUT_CHANCE = 0.6;
   const BP = {
-    palisade: { name: 'Palisade plans', gate: 3, desc: 'Needed to grow to a ' + F.RANKS[3] + '.' },
-    stonewall: { name: 'Stonewall plans', gate: 5, desc: 'Needed to grow to a ' + F.RANKS[5] + '.' },
-    citadel: { name: 'Citadel plans', gate: 7, desc: 'Needed to grow to a ' + F.RANKS[7] + '.' },
+    palisade: { name: 'Palisade plans', desc: 'Optional. Your walls hold better: +8% defense at home.' },
+    stonewall: { name: 'Stonewall plans', desc: 'Optional. Another +8% defense at home.' },
+    citadel: { name: 'Citadel plans', desc: 'Optional. Another +8% defense at home.' },
     heartspire: { name: 'Heartspire', desc: 'A fifth tower that doubles every tower bonus. Countered traits also give +5% defense.' },
     gate: { name: 'Reinforced gate', desc: 'A breach steals half as much gold.' },
     signal: { name: 'Signal fires', desc: 'Parties in the field count 30% of their power for siege defense.' }
@@ -208,10 +208,6 @@
   F.on('load', () => {
     const S = st(), w = my();
     if (!w.sh.length || w.sh.some(s => !F.world().byId[s.id])) pickStrongholds(); else revealStrongholds();
-    // never gate ranks an old save already passed
-    if (S.b.hall >= 3) w.bp.palisade = w.bp.palisade || S.day;
-    if (S.b.hall >= 5) w.bp.stonewall = w.bp.stonewall || S.day;
-    if (S.b.hall >= 7) w.bp.citadel = w.bp.citadel || S.day;
     if (S.day >= F.PROTECT) ensureForecast();
   });
   F.on('dawn', day => { if (day >= F.PROTECT) ensureForecast(); });
@@ -326,11 +322,8 @@
   function streakBonus() { if (!ok()) return 1; const s = my().streak; return s >= 2 ? 1 + 0.04 * Math.min(5, s) : 1; }
   F.mod('renown', streakBonus);
   const gateFor = r => r === 3 ? 'palisade' : r === 5 ? 'stonewall' : r === 7 ? 'citadel' : null;
-  F.gate('grow', () => {
-    if (!ok()) return null;
-    const id = gateFor(st().b.hall + 1); if (!id) return null;
-    return { ok: has(id), label: BP[id].name };
-  });
+  // Blueprints never block growing the hold. The three wall plans are optional prizes: each adds defense at home.
+  F.on('battleCalc', c => { if (!ok() || c.side === 'attack') return; const n = GATING.filter(has).length; if (n) c.dm *= 1 + 0.08 * n; });
 
   /* ---------- actions ---------- */
   function setTower(v) {
