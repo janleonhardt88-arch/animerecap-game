@@ -1,35 +1,35 @@
 /* warfare module styles: Defense sub-tab, tide strip line, stronghold sheet */
 .warfare-type { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; flex-wrap: wrap; }
-.warfare-trait { display: flex; flex-direction: column; gap: 3px; padding-top: 7px; border-top: 1px solid var(--line); }
+.warfare-trait { display: flex; flex-direction: column; gap: 3px; padding-top: 7px; border-top: 1px solid var(--ink-soft); }
 .warfare-trait .row.between { flex-wrap: wrap; row-gap: 3px; }
-.warfare-now { border-color: var(--bad); }
+.warfare-now { border-color: var(--bad); box-shadow: inset 0 0 0 3px rgba(255, 250, 235, .35), inset 0 0 0 4px rgba(155, 47, 34, .45), inset 0 0 26px rgba(155, 47, 34, .12), 0 4px 12px rgba(10, 6, 2, .45); }
 
 .warfare-pips { display: flex; gap: 4px; flex-wrap: wrap; }
-.warfare-pips i { display: block; width: 20px; height: 10px; border-radius: 3px; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .25); }
-.warfare-pips i.warfare-heart { width: 26px; background: linear-gradient(90deg, #f2c14e, #ff7ad9, #8cc8ff); box-shadow: 0 0 6px rgba(255, 122, 217, .6); }
-.warfare-tw { display: grid; grid-template-columns: 12px minmax(0, 1fr) 40px 22px 40px; gap: 6px; align-items: center; padding-top: 7px; border-top: 1px solid var(--line); }
+.warfare-pips i { display: block; width: 20px; height: 10px; border-radius: 2px 4px 3px 4px; border: 1px solid rgba(43, 29, 18, .5); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2); }
+.warfare-pips i.warfare-heart { width: 26px; background: linear-gradient(90deg, #d6a446, #b0574a, #6f93ad); border-color: #3a2a1a; }
+.warfare-tw { display: grid; grid-template-columns: 12px minmax(0, 1fr) 44px 24px 44px; gap: 6px; align-items: center; padding-top: 7px; border-top: 1px solid var(--ink-soft); }
 .warfare-tw .grow { line-height: 1.35; }
-.warfare-tw button { min-height: 40px; min-width: 40px; padding: 0; font-size: 18px; line-height: 1; }
-.warfare-n { text-align: center; font-family: var(--display); font-size: 17px; font-variant-numeric: tabular-nums; }
-.warfare-dot { display: block; width: 12px; height: 12px; border-radius: 50%; }
-.warfare-hs { padding-top: 7px; border-top: 1px solid var(--line); }
-.warfare-hs b { background: linear-gradient(90deg, #f2c14e, #ff7ad9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.warfare-tw button { min-height: 44px; min-width: 44px; padding: 0; font-size: 18px; line-height: 1; }
+.warfare-n { text-align: center; font-family: var(--num); font-weight: 800; font-size: 18px; font-variant-numeric: tabular-nums; }
+.warfare-dot { display: block; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(43, 29, 18, .55); }
+.warfare-hs { padding-top: 7px; border-top: 1px solid var(--ink-soft); }
+.warfare-hs b { background: linear-gradient(90deg, #8a5a0c, #9b2f22); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 .warfare-stances { display: flex; flex-direction: column; gap: 6px; }
 .warfare-stances button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; min-height: 44px; }
-.warfare-stances button.on { background: rgba(242, 193, 78, .1); }
+.warfare-stances button.on { border-color: #6b4710; background: var(--grain), radial-gradient(100% 80% at 0% 0%, rgba(214, 164, 70, .4), transparent 70%), linear-gradient(180deg, #f5ecd6, #e6d2a6); box-shadow: inset 0 0 0 2px rgba(176, 124, 34, .45), 0 2px 0 #5c3c0c; }
 .warfare-stances button .dim { line-height: 1.35; }
 
-.warfare-bp, .warfare-log { display: flex; gap: 8px; align-items: center; padding-top: 7px; border-top: 1px solid var(--line); }
+.warfare-bp, .warfare-log { display: flex; gap: 8px; align-items: center; padding-top: 7px; border-top: 1px solid var(--ink-soft); }
 .warfare-bp .grow { line-height: 1.35; }
-.warfare-bp button { min-height: 40px; min-width: 56px; flex: none; }
+.warfare-bp button { min-height: 44px; min-width: 56px; flex: none; }
 .warfare-bp .tag, .warfare-log .tag { flex: none; }
-.warfare-log { font-size: 13px; }
+.warfare-log { font-size: 13.5px; }
 .warfare-log > .dim:first-child { flex: none; width: 28px; font-variant-numeric: tabular-nums; }
 
-.warfare-strip { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; font-size: 12px; font-weight: 400; text-align: left; min-height: 40px; padding: 5px 10px; background: rgba(232, 96, 95, .08); border-color: var(--line); }
+.warfare-strip { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; font-size: 12px; font-weight: 400; text-align: left; min-height: 44px; padding: 5px 10px; color: var(--ink); background: linear-gradient(90deg, rgba(155, 47, 34, .12), rgba(255, 250, 235, .35)); border-color: rgba(155, 47, 34, .45); box-shadow: 0 1px 0 rgba(110, 86, 56, .6); }
 .warfare-go { margin-left: auto; color: var(--fuse); font-size: 18px; line-height: 1; }
 .warfare-raid button { flex: none; }
 
-.warfare-sheet { background: var(--night); border: 1px solid var(--warn); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.warfare-sheet { background: rgba(196, 128, 40, .1); border: 1px solid var(--warn); border-radius: 3px 7px 4px 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
 .warfare-sheet .row.between { flex-wrap: wrap; row-gap: 4px; }

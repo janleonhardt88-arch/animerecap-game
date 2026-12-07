@@ -1,0 +1,47 @@
+/* Painted illustrations (art/*.jpg). portraits.js adds has-<file> classes to <html> for every image that loaded,
+   so a missing file leaves the drawn-in-code look untouched. */
+
+/* Story: real paintings need no colour correction */
+.story .story-bg.art[style*="art/s/"] { filter: none; }
+img.story-por[src^="art/"] {
+  width: min(64vw, 300px); height: auto; aspect-ratio: 1; max-width: none; object-fit: cover;
+  border-radius: 50%; margin: 0 4% 3vh; filter: none;
+  border: 3px solid var(--ink-line, #2b1d12);
+  box-shadow: 0 0 0 6px var(--slate, #f1e6cd), 0 0 0 8px var(--gold-deep, #7a4f0e), 0 14px 28px rgba(20, 12, 4, .55);
+}
+img.story-thumb[src^="art/"], img.career-arb[src^="art/"], img.exch-av[src^="art/"], img[class*="-av"][src^="art/"] { filter: none; object-fit: cover; }
+
+/* Army tab: one illustration per people */
+.troop-intro { display: flex; gap: 12px; align-items: center; margin: 6px 0 10px; }
+.troop-intro p { margin: 0; flex: 1; }
+.troop-art {
+  width: 84px; height: 84px; flex: none; object-fit: cover; border-radius: 10px 12px 9px 13px;
+  border: 2px solid var(--ink-line, #2b1d12); box-shadow: 0 0 0 3px var(--slate, #f1e6cd), 0 3px 8px rgba(40, 26, 10, .35);
+}
+
+/* Start screen: title painting and people cards */
+.has-title #start .startbox::before {
+  content: ""; display: block; aspect-ratio: 9 / 10; margin: 0 0 14px;
+  background: url(../art/title.jpg) center 22% / cover no-repeat;
+  border-radius: 12px 14px 11px 15px; border: 2px solid var(--ink-line, #2b1d12);
+  box-shadow: 0 0 0 4px var(--slate, #f1e6cd), 0 10px 24px rgba(20, 12, 4, .5);
+}
+#start .picks button::before { content: none; }
+.has-t-heavy #start .picks button[data-act="pick:heavy"]::before { background-image: url(../art/t/heavy.jpg); }
+.has-t-archer #start .picks button[data-act="pick:archer"]::before { background-image: url(../art/t/archer.jpg); }
+.has-t-swift #start .picks button[data-act="pick:swift"]::before { background-image: url(../art/t/swift.jpg); }
+.has-t-flyer #start .picks button[data-act="pick:flyer"]::before { background-image: url(../art/t/flyer.jpg); }
+.has-t-heavy #start .picks button[data-act="pick:heavy"]::before,
+.has-t-archer #start .picks button[data-act="pick:archer"]::before,
+.has-t-swift #start .picks button[data-act="pick:swift"]::before,
+.has-t-flyer #start .picks button[data-act="pick:flyer"]::before {
+  content: ""; display: block; width: 100%; aspect-ratio: 1; margin-bottom: 8px;
+  background-size: cover; background-position: center; border-radius: 8px; border: 1px solid var(--line);
+}
+.has-t-heavy #start .picks button[data-act="pick:heavy"] > svg,
+.has-t-archer #start .picks button[data-act="pick:archer"] > svg,
+.has-t-swift #start .picks button[data-act="pick:swift"] > svg,
+.has-t-flyer #start .picks button[data-act="pick:flyer"] > svg { display: none; }
+
+.autofuse { margin-top: 10px; gap: 10px; align-items: center; }
+.autofuse button.on { background: var(--gold-bright, #e0b354); color: var(--fuse-ink, #2a1804); border-color: var(--gold-deep, #7a4f0e); }

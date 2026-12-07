@@ -2,7 +2,7 @@
 
 A mobile fusion strategy game that runs in the browser. You are the new lord of an empty clearing on a monster-ridden island, racing five computer-controlled rival lords for 30 days. Your one gift is Fusion: merge weak troops, workers, goods and materials into stronger ones.
 
-Inspired by the "lord with a synthesis talent" story genre. All names, creatures and art are original and drawn in code.
+Inspired by the "lord with a synthesis talent" story genre. All names and creatures are original. The interface is styled as an ink-and-watercolor field journal; illustrations in `art/` were generated with Gemini, everything else is drawn in code.
 
 ## Features
 
@@ -26,6 +26,7 @@ Inspired by the "lord with a synthesis talent" story genre. All names, creatures
 - **Exchange and chat:** auction your goods and bid on other lords' lots, run schemes with a shady broker, and answer the island chat to build Buzz.
 - **A real race:** hordes scale with your own strength, and rivals close in on the leader every dawn.
 - **Battle view:** every fight plays out as a short animated scene. Characters have drawn portraits with moods.
+- **Auto-fusion:** troops, workers and goods fuse on their own as soon as there are enough; switch it off in the Army tab.
 - **Sound:** small synthesized effects, toggle in the Lord tab.
 - **Goals:** an 18-step goal chain guides the first hours.
 
@@ -48,7 +49,10 @@ To play on a phone, enable GitHub Pages for this repository (Settings, Pages, de
 | `js/arcana.js` | Inventory, cultivation, manuals, spells, hero skills, summons |
 | `js/warfare.js` | Horde traits, forecast, tower loadout, stances, strongholds |
 | `js/exchange.js` | Auctions, schemes, world chat, Buzz |
-| `js/portraits.js` | Character portraits and scene backdrops |
+| `js/portraits.js` | Character portraits and scene backdrops; uses the paintings in `art/` when present, code-drawn fallbacks otherwise |
+| `art/` | Painted illustrations: `title.jpg`, `p/<cast id>.jpg` portraits, `t/<troop type>.jpg`, `s/<scene id>.jpg` backdrops |
+| `css/art.css` | Framing for the painted illustrations |
+| `tools/art-resize.ps1` | Shrinks raw paintings in `art/raw` to game size |
 | `js/battleview.js` | Animated battle scenes |
 | `js/fx.js` | Start screen, particles and map ambience |
 | `docs/MODULES.md` | The module API every system above is built on |

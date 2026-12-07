@@ -4,7 +4,7 @@ const fs = require('fs');
 const [root, tab, extra, out] = process.argv.slice(2);
 let h = fs.readFileSync(root + '/index.html', 'utf8');
 h = h.replace(/href="css\//g, 'href="file:///' + root + '/css/').replace(/src="js\//g, 'src="file:///' + root + '/js/');
-const pre = `<script>
+const pre = `<base href="file:///${root}/"><style>#overlay,#overlay *{animation:none!important}</style><script>
 window.__errs = [];
 function __note(m) { __errs.push(m); document.documentElement.setAttribute('data-err', __errs.join(' | ').replace(/"/g, "'")); }
 window.onerror = (m, s, l) => __note(m + ' @' + String(s).split('/').pop() + ':' + l);

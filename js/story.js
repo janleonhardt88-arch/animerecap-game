@@ -645,8 +645,16 @@
     if (!live()) { while (st.q.length) resolveNow(st.q[0]); return; }
     if (cur) { const ov = document.getElementById('overlay'); if (ov && ov.hidden) finish(true); return; }
     if (gap > 0) { gap -= dt; return; }
-    if (st.q.length && canShow()) open(st.q[0], false);
+    // Only the big beats interrupt play. Everything else waits in the goal strip and the Saga tab until the player opens it;
+    // if more than three pile up, the oldest resolves quietly with its default choice so no reward is lost.
+    const minor = st.q.filter(x => !major(x.id));
+    if (minor.length > 3) { const sc = SC[minor[0].id]; resolveNow(minor[0]); if (sc) F.log('Saga: "' + sc.title + '" passed quietly. Replay it in the Saga tab.', 'sys'); }
+    const nx = st.q.find(x => major(x.id));
+    if (nx && canShow()) open(nx, false);
   }
+
+  const MAJOR = { lightfall: 1, a6_boss: 1, epilogue: 1 };
+  function major(id) { return !!MAJOR[id] || ACTS.some(a => a && a.intro === id); }
 
   // Art with graceful fallbacks: painted scene art and portraits if their modules exist, gradients and initials if not.
   const artCache = {}, faceCache = {};
@@ -827,10 +835,12 @@
   }
   F.ui.strip(() => {
     const S = F.state(); if (!S || !S.starter || !my()) return '';
-    const x = nextObj(); if (!x) return '';
-    if (x.claim) return '<div class="goal done story-goal"><span class="grow"><b class="story-k">' + ACTS[x.k].name + '</b> complete: ' + esc(ACTS[x.k].title) + '</span><button class="go sm" data-act="saga-claim:' + x.k + '">Claim</button></div>';
+    const wq = my().q.filter(q => SC[q.id] && !major(q.id));
+    const wait = wq.length ? '<button class="goal story-goal story-new" data-act="saga-now"><span class="grow"><b class="story-k">New scene</b> ' + esc(SC[wq[0].id].title) + (wq.length > 1 ? ' <span class="dim">+' + (wq.length - 1) + ' more</span>' : '') + '</span><span class="dim">Play ▸</span></button>' : '';
+    const x = nextObj(); if (!x) return wait;
+    if (x.claim) return wait + '<div class="goal done story-goal"><span class="grow"><b class="story-k">' + ACTS[x.k].name + '</b> complete: ' + esc(ACTS[x.k].title) + '</span><button class="go sm" data-act="saga-claim:' + x.k + '">Claim</button></div>';
     const pt = progTxt(x.o);
-    return '<button class="goal story-goal" data-act="saga-open"><span class="grow"><b class="story-k">' + ACTS[x.k].name + '</b> ' + esc(x.o.txt) + ' <span class="dim">' + (pt ? pt + ' · ' : '') + x.n + ' of ' + ACTS[x.k].obj.length + ' done</span></span></button>';
+    return wait + '<button class="goal story-goal" data-act="saga-open"><span class="grow"><b class="story-k">' + ACTS[x.k].name + '</b> ' + esc(x.o.txt) + ' <span class="dim">' + (pt ? pt + ' · ' : '') + x.n + ' of ' + ACTS[x.k].obj.length + ' done</span></span></button>';
   });
   function vSaga() {
     const S = F.state(), st = my(); if (!S || !st) return '';

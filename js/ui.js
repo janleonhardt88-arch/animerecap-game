@@ -151,11 +151,12 @@
     const cap = F.fuseCap();
     let h = '<div class="panel"><div class="row between"><h2>Fusion</h2><span class="tag">' + F.troopsTotal() + ' / ' + F.cap() + ' troops</span></div>' +
       '<p class="dim">2 Common fuse into 1 Uncommon, then 3, 4, 5, 6 and 7 per step. Each step is about 30% stronger than what went in and frees barracks space. Your ' + F.RANKS[S.b.hall] + ' can fuse up to <b style="color:' + F.TCOL[cap] + '">' + F.TIERS[cap] + '</b>.</p>' +
-      '<button class="fuse" data-act="fuse"' + dis(!F.canFuse(S.troops)) + '>Fuse all troops</button></div>';
+      '<button class="fuse" data-act="fuse"' + dis(!F.canFuse(S.troops)) + '>Fuse all troops</button>' +
+      '<div class="row between autofuse"><span class="dim grow">Auto-fuse troops, workers and goods as soon as there are enough</span><button class="sm' + (F.autoFuse() ? ' on' : '') + '" data-act="autofuse" aria-pressed="' + F.autoFuse() + '">' + (F.autoFuse() ? 'On' : 'Off') + '</button></div></div>';
     for (const t of F.TYPES) {
       const sp = F.SPECIES[t], open = F.canRecruit(t), cost = F.recruitCost(t), room = F.cap() - F.troopsTotal(), mx = Math.max(0, Math.min(Math.floor(S.gold / cost), room));
       h += '<div class="panel"><div class="row between"><h3>' + svg(t, 18) + ' ' + sp.name + ' <span class="dim">' + sp.role + (t === S.starter ? ', your people' : '') + '</span></h3><span class="dim">beats ' + F.SPECIES[F.BEATS[t]].role + ' ' + svg(F.BEATS[t], 12) + '</span></div>';
-      h += '<p class="dim">' + sp.blurb + '</p>';
+      h += '<div class="troop-intro"><img class="troop-art" src="art/t/' + t + '.jpg" alt="" loading="lazy" onerror="this.remove()"><p class="dim">' + sp.blurb + '</p></div>';
       h += tiers(S.troops[t]);
       if (!open) h += '<p class="dim">Grow to a Hamlet to recruit them (6 gold each).</p>';
       else h += '<div class="row"><button class="grow" data-act="rec:' + t + ',1"' + dis(mx < 1) + '>+1 <span class="dim">' + cost + 'g</span></button><button class="grow" data-act="rec:' + t + ',10"' + dis(mx < 10) + '>+10</button><button class="grow go" data-act="rec:' + t + ',max"' + dis(mx < 1) + '>Max +' + F.fmt(mx) + '</button></div>';
@@ -288,7 +289,7 @@
     else if (type === 'event') { sfx('event'); modal('<p class="eyebrow">Event, day ' + S.day + '</p><h2>' + esc(d.title) + '</h2><p>' + esc(d.text) + '</p><div class="col0">' + d.choices.map((c, i) => '<button class="wide' + (i ? '' : ' go') + '" data-act="evc:' + i + '">' + esc(c.label) + (c.cost ? ' <span class="dim">' + F.fmt(c.cost) + ' gold</span>' : '') + '</button>').join('') + '</div>', true); }
     else if (type === 'feat') { sfx('level'); toast('Feat: ' + d.name + '. +1 skill point'); }
     else if (type === 'built') sfx('build');
-    else if (type === 'fuse') sfx('fuse'), toast('Fusion done: ' + F.fmt(d.made) + ' upgraded');
+    else if (type === 'fuse') { if (!d.auto) sfx('fuse'), toast('Fusion done: ' + F.fmt(d.made) + ' upgraded'); }
     else if (type === 'incoming') toast(F.bn(d) + ' is marching on Fusehold');
     else if (type === 'report') sfx(d.win ? 'win' : 'lose'), modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + esc(d.title) + '</h2><div class="vs"><div><span class="dim">Your party</span><b>' + F.fmt(d.r.A) + '</b></div><div><span class="dim">Enemy</span><b>' + F.fmt(d.r.D) + '</b></div></div><p>' + (d.win ? 'Victory.' : 'Defeat. The survivors march home.') + ' You lost ' + F.fmt(d.lost) + ' of ' + F.fmt(d.sent) + ' troops.</p>' + lootList(d.loot), false, bvData(d.kind, d, d.win, 'att', 'Your party', d.e ? d.e.name : 'Enemy', '#f2c14e', d.kind === 'hold' && d.e ? F.ownerColor(d.e.owner) : '#d9473f'));
     else if (type === 'siege') sfx(d.win ? 'win' : 'lose'), modal('<h2 class="' + (d.win ? 'win' : 'lose') + '">' + (d.win ? 'Siege repelled: grade ' + d.grade : (d.party && d.party.name ? esc(d.party.name) : 'The horde') + ' broke in') + '</h2><div class="vs"><div><span class="dim">Horde</span><b>' + F.fmt(d.E) + '</b></div><div><span class="dim">Your defense</span><b>' + F.fmt(d.D) + '</b></div></div><p>' + (d.win ? 'Your defense was ' + d.dr.toFixed(1) + ' times the horde. Grade S needs 3 times, A needs 2.' : 'Troops on the march do not defend. Keep a strong garrison at home, build walls and towers, and field the people that counters the next horde.') + ' You lost ' + F.fmt(d.lost) + ' troops.</p>' + lootList(d.loot), false, bvData('siege', d, !d.win, 'def', d.party && d.party.name ? d.party.name : 'Horde', 'Fusehold', '#d9473f', '#f2c14e'));
@@ -340,6 +341,7 @@
       }
       case 'equip': { const [hid, rid] = v.split(','); err = F.equip(+hid, +rid || null); showNext(); break; }
       case 'evc': { const r = F.choose(+v); if (r && r.err) err = r.err; else { showNext(); if (r) toast(r.msg); } break; }
+      case 'autofuse': F.setAutoFuse(!F.autoFuse()); toast(F.autoFuse() ? 'Auto-fusion on' : 'Auto-fusion off'); break;
       case 'sound': sound = !sound; try { localStorage.setItem('fusehold-sound', sound ? '1' : '0'); } catch (_) { /* optional */ } if (sound) sfx('coin'); break;
       case 'ok': showNext(); break;
       case 'sub': { const [t, id] = v.split(','); subSel[t] = id; break; }

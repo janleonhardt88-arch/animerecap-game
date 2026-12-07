@@ -2933,3 +2933,23 @@
     return url;
   };
 })(FH);
+
+/* ---------- Painted art (ink and watercolor illustrations in art/) ----------
+   The drawn-in-code portraits and backdrops above stay as the fallback: if an image file fails to load,
+   that id goes back to the code version. */
+(function (F) {
+  'use strict';
+  if (typeof document === 'undefined') return;
+  const BASE = 'art/';
+  const FACES = ['lord', 'lt', 'brann', 'henk', 'arbiter', 'quillon', 'prophet', 'b0', 'b1', 'b2', 'b3', 'b4'];
+  const SCENES = ['clearing', 'hold', 'night', 'battlefield', 'coast', 'exchange', 'shrine', 'storm', 'throne', 'void'];
+  const ok = {}, codeFace = F.portraitURL, codeScene = F.sceneArt;
+  function probe(path) { ok[path] = true; const i = new Image(); i.onerror = () => { ok[path] = false; }; i.src = BASE + path; }
+  // CSS-only uses (start screen): mark what exists on <html>
+  function mark(path, cls) { const i = new Image(); i.onload = () => document.documentElement.classList.add(cls); i.src = BASE + path; }
+  mark('title.jpg', 'has-title'); ['heavy', 'archer', 'swift', 'flyer'].forEach(t => mark('t/' + t + '.jpg', 'has-t-' + t));
+  FACES.forEach(id => probe('p/' + id + '.jpg')); SCENES.forEach(id => probe('s/' + id + '.jpg'));
+  F.portraitURL = function (id, mood, px) { const p = 'p/' + id + '.jpg'; return ok[p] ? BASE + p : codeFace(id, mood, px); };
+  F.sceneArt = function (id, w, h) { const p = 's/' + id + '.jpg'; return ok[p] ? BASE + p : codeScene(id, w, h); };
+  F.troopArt = t => BASE + 't/' + t + '.jpg';
+})(FH);

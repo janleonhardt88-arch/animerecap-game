@@ -633,11 +633,24 @@
     if (S.day === 8) F.log('Rival forges copy your goods. Market prices drop 15%.', 'sys');
     if (S.day === F.LAST + 1 && !S.ended) { S.ended = true; F.fire('end', F.standings()); }
   }
+  // Auto-fusion: on unless the player switches it off (S.auto === false), so nobody has to keep tapping.
+  // Troops, workers and goods only: materials are spent at specific grades, relics are a choice.
+  F.autoFuse = () => !!S && S.auto !== false;
+  F.setAutoFuse = on => { S.auto = !!on; };
+  let autoT = 0;
+  function autoFuse(dt) {
+    autoT += dt; if (autoT < 1.5) return; autoT = 0;
+    if (!F.autoFuse()) return;
+    if (F.canFuse(S.troops)) { const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge') + F.sum('fuseBonus')); if (r.made) { S.stats.fused += r.made; r.auto = true; F.fire('fuse', r); } }
+    for (let i = 0; i < 4; i++) { const n = Math.floor(S.workers[i] / F.WNEED[i]); if (n) { S.workers[i] -= n * F.WNEED[i]; S.workers[i + 1] += n; } }
+    for (const g in S.goods) F.fuseGoods(g);
+  }
   F.tick = function (dt) {
     if (!S || !S.starter || F.paused) return;
     S.clock += dt; S.t += dt;
     const hunt = F.huntRate() * dt; S.gold += hunt; lordXp(hunt * 0.6);
     F.lordTick(dt);
+    autoFuse(dt);
     for (const e of W.nodes) if (S.ent[e.id].owner === 'p') {
       const y = F.nodeRate(e) * dt * (1 + 0.3 * F.sk('prospect')) * F.mul('nodeYield'); if (e.res === 'gold') S.gold += y * 3; else S.mats[e.res][0] += y;
     }
