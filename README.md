@@ -19,6 +19,13 @@ Inspired by the "lord with a synthesis talent" story genre. All names, creatures
 - **Daily events:** wandering summoners, refugees, shrines, storms, envoys, festivals, falling stars and old champions, each with a choice.
 - **Diplomacy:** buy timed pacts with rival lords. Refuse an envoy and they hold a grudge.
 - **Feats:** 12 one-time achievements, each worth a skill point and renown.
+- **Saga:** a prologue, six acts and an epilogue in 42 illustrated scenes with choices, bonds with your lieutenants (Kaya, Brann, Henk), act objectives with rewards and a final boss horde, the Tide Prophet.
+- **Career:** the Arbiter judges every trial and pays Legacy. Ten titles, 18 permanent boons, seven harder realms, six origins and 14 achievements carry over between trials. Retire early from day 10.
+- **Arcana:** cultivate Body and Spirit through eight stages, learn six manuals from fragments, cast seven spells, teach heroes skills, draw summon cards and collect the Tidebreaker set.
+- **Warfare:** hordes have eight traits that specific towers counter. A Lookout forecasts the next tide, you choose the tower loadout and a stance, three strongholds guard the blueprints for higher hold ranks, and you can counter-raid.
+- **Exchange and chat:** auction your goods and bid on other lords' lots, run schemes with a shady broker, and answer the island chat to build Buzz.
+- **A real race:** hordes scale with your own strength, and rivals close in on the leader every dawn.
+- **Battle view:** every fight plays out as a short animated scene. Characters have drawn portraits with moods.
 - **Sound:** small synthesized effects, toggle in the Lord tab.
 - **Goals:** an 18-step goal chain guides the first hours.
 
@@ -36,6 +43,15 @@ To play on a phone, enable GitHub Pages for this repository (Settings, Pages, de
 | `js/world.js` | Island generation, placement, A* pathfinding |
 | `js/sim.js` | Game state, player actions, parties, rival AI, quests |
 | `js/lord.js` | Skill tree, relics, feats, pacts and daily events |
+| `js/story.js` | Saga: scenes, choices, bonds, act objectives |
+| `js/career.js` | Legacy, titles, boons, realms, origins, achievements |
+| `js/arcana.js` | Inventory, cultivation, manuals, spells, hero skills, summons |
+| `js/warfare.js` | Horde traits, forecast, tower loadout, stances, strongholds |
+| `js/exchange.js` | Auctions, schemes, world chat, Buzz |
+| `js/portraits.js` | Character portraits and scene backdrops |
+| `js/battleview.js` | Animated battle scenes |
+| `js/fx.js` | Start screen, particles and map ambience |
+| `docs/MODULES.md` | The module API every system above is built on |
 | `js/art.js` | Terrain, map sprites and the hold scene, drawn on canvas |
 | `js/ui.js` | Panels, map camera and touch input, modals, saving |
 | `tools/sim-test.js` | Headless 30-day balance test: `node tools/sim-test.js [seed] [greedy\|idle]` |

@@ -1,1 +1,47 @@
-/* career module styles */
+/* career module styles: start-screen picker, Career sub-tab, Arbiter's judgement overlay */
+.career-title { color: var(--fuse); font-family: var(--display); }
+.career-start { gap: 6px; background: rgba(26, 34, 48, .85); }
+.career-start .sub { margin-top: 2px; }
+.career-realms { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.career-realms button { min-height: 40px; padding: 4px 0; font-family: var(--display); text-align: center !important; display: flex; align-items: center; justify-content: center; gap: 2px; }
+.career-origins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.career-origins button { min-height: 40px; padding: 4px 6px; font-size: 12px; line-height: 1.2; text-align: center !important; }
+button.career-lk { color: var(--dim); border-style: dashed; }
+button.career-lk.on { color: var(--dim); }
+.career-lp { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; background: var(--night); border-radius: 8px; padding: 8px 10px; }
+.career-lp span { color: var(--dim); font-size: 12px; }
+.career-lp b { font-family: var(--display); font-size: 22px; color: var(--fuse); font-variant-numeric: tabular-nums; }
+.career-buy { min-width: 64px; }
+.career-titles { display: flex; flex-direction: column; }
+.career-trow { display: grid; grid-template-columns: 6.5em 4.5em 1fr; gap: 6px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); opacity: .6; font-size: 12.5px; }
+.career-trow.done { opacity: 1; }
+.career-trow.cur b { color: var(--fuse); }
+.career-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.career-stats div { background: var(--night); border-radius: 8px; padding: 5px 9px; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; min-width: 0; }
+.career-stats span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.career-stats b { font-family: var(--display); font-size: 14px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; max-width: 60%; }
+.career-rec td { padding: 7px 5px; }
+.career-rec td:first-child span { display: block; }
+.career-g { font-family: var(--display); }
+.gS { color: var(--fuse); } .gA { color: var(--ok); } .gB { color: var(--sky); } .gC { color: var(--warn); } .gD { color: var(--bad); }
+
+/* judgement overlay */
+.career-judge { max-width: 520px; margin: 0 auto; padding-block: 22px 28px; display: flex; flex-direction: column; gap: 12px; }
+.career-jhead { display: flex; align-items: center; gap: 12px; }
+.career-arb { width: 76px; height: 76px; border-radius: 50%; border: 2px solid var(--fuse); background: var(--slate); object-fit: cover; flex: none; }
+.career-verdict { font-size: 14px; line-height: 1.4; font-style: italic; margin-top: 4px; }
+.career-grade { flex: none; width: 70px; height: 76px; border: 2px solid currentColor; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--slate); }
+.career-grade b { font-family: var(--display); font-size: 44px; line-height: 1; }
+.career-grade span { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.career-score td { padding: 6px 4px; }
+.career-score tr:first-child td { border-top: 0; }
+.career-sum td { font-weight: 600; color: var(--fuse); }
+.career-judge .career-big { font-family: var(--display); font-size: 16px; padding: 12px; text-align: center !important; }
+@media (max-width: 380px) {
+  .career-origins { grid-template-columns: 1fr 1fr; }
+  .career-arb { width: 60px; height: 60px; }
+  .career-grade { width: 58px; height: 64px; }
+  .career-grade b { font-size: 36px; }
+  .career-trow { grid-template-columns: 6em 4em 1fr; }
+}
+.career-stats div:last-child { grid-column: 1 / -1; }

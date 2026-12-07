@@ -102,7 +102,10 @@
   F.nodeRate = e => 0.5 * (1 + e.tier);
   F.lvlNeed = () => 80 * Math.pow(1.75, S.lvl - 1);
   F.heroNeed = h => 20 * Math.pow(h.lvl, 1.8);
-  F.siegeStr = d => 60 * Math.pow(1.55, d - F.PROTECT - 1) * F.mul('horde');
+  F.siegeBase = d => 60 * Math.pow(1.55, d - F.PROTECT - 1) * F.mul('horde');
+  // The Tide answers strength: a horde is never weaker than a share of everything you could field at home. The share grows through the trial.
+  F.tideShare = d => Math.max(0, Math.min(0.25, 0.06 + 0.008 * (d - F.PROTECT - 1)));
+  F.siegeStr = d => Math.max(F.siegeBase(d), F.tideShare(d) * F.power() * (F.dMult() / F.pMult()) * F.mul('horde'));
   F.siegeType = d => F.TYPES[d % 4];
 
   /* ---------- troops and workers ---------- */
@@ -463,7 +466,7 @@
     if (!r.win) {
       const grade = dr >= 3 ? 'S' : dr >= 2 ? 'A' : dr >= 1.3 ? 'B' : 'C', m = { S: 3, A: 2, B: 1.4, C: 1 }[grade];
       F.loss(S.troops, r.dL * 0.5, rnd);
-      const g = p.E * 4 * m * (1 + 0.3 * F.sk('siegecraft')) * F.mul('siegeReward'), ren = { S: 6, A: 4, B: 2, C: 1 }[grade] + F.sk('bastion');
+      const g = (p.R || p.E) * 4 * m * (1 + 0.3 * F.sk('siegecraft')) * F.mul('siegeReward'), ren = { S: 6, A: 4, B: 2, C: 1 }[grade] + F.sk('bastion');
       S.gold += g; F.gainRenown(ren); if (grade === 'S' || grade === 'A') S.stats.gradeA++; if (grade === 'S') S.stats.gradeS++; S.stats.repelled++;
       lordXp(F.pow(p.army) * 0.5);
       const loot = [F.fmt(g) + ' gold', '+' + ren + ' renown'];
@@ -486,7 +489,7 @@
     const list = near.length ? near : W.coast, c = list[Math.floor(rnd() * list.length)];
     let path = F.findPath(W, c.x, c.y, home.x, home.y);
     if (path.length > 20) path = path.slice(path.length - 20);
-    const p = { id: S.nextId++, owner: 'm', army: F.monsterArmy(type, E, rnd), hero: null, path, seg: 0, u: 0, x: path[0].x, y: path[0].y, from: null, target: 'h0', mode: 'go', speed: 1.3, E, type, name: opts.name || null, boss: !!opts.boss, am: opts.am || 1, traits: [] };
+    const p = { id: S.nextId++, owner: 'm', army: F.monsterArmy(type, E, rnd), hero: null, path, seg: 0, u: 0, x: path[0].x, y: path[0].y, from: null, target: 'h0', mode: 'go', speed: 1.3, E, R: Math.min(E, F.siegeBase(S.day) * 8 * (opts.mult || 1)), type, name: opts.name || null, boss: !!opts.boss, am: opts.am || 1, traits: [] };
     S.parties.push(p);
     F.emit('hordeSpawn', p);
     F.log(p.name ? p.name + ' comes ashore and marches on Fusehold.' : 'A ' + F.SPECIES[type].role.toLowerCase() + ' horde comes ashore and marches on Fusehold.', 'warn');
@@ -514,7 +517,11 @@
   }
   function botIncome(b, dt) {
     const P = F.PERS[b.pers];
-    let inc = (4 + 4 * b.rank + 0.15 * Math.pow(F.pow(b.army) * F.bMult(b), 0.72)) * P.inc * F.mul('botIncome');
+    // Rivals who fall far behind the player pool their backers' gold to catch up.
+    const lag = Math.max(0, Math.min(2, (S.renown - b.renown) / (b.renown + 60) - 0.5));
+    // ...and their armies track a share of the player's strength, so late raids still matter.
+    const weak = Math.max(0, Math.min(3, F.power() * 0.25 / (F.pow(b.army) * F.bMult(b) + 50) - 1));
+    let inc = (4 + 4 * b.rank + 0.15 * Math.pow(F.pow(b.army) * F.bMult(b), 0.72)) * P.inc * F.mul('botIncome') * (1 + 0.6 * lag + 1.5 * weak);
     for (const e of W.nodes) if (S.ent[e.id].owner === b.id) inc += F.nodeRate(e) * (e.res === 'gold' ? 3 : 1.5);
     b.gold += inc * dt;
   }
@@ -569,10 +576,17 @@
   }
   function botSieges() {
     for (const b of S.bots) {
-      const E = F.siegeStr(S.day) * (0.3 + 0.08 * b.rank), def = F.pow(b.army) * F.bDef(b);
+      const E = F.siegeBase(S.day) * (0.3 + 0.08 * b.rank), def = F.pow(b.army) * F.bDef(b);
       if (def < E) { F.loss(b.army, 0.25, rnd); if (rnd() < 0.6) F.log('The dawn horde breached ' + ent(b.hold).name + '.', 'rival'); }
       else { b.gold += E * 3; b.renown += 2; }
     }
+    // The race stays a race: the crowd backs whoever chases the leader. Rivals close part of the renown gap each dawn,
+    // the strongest of them aiming past the player by the end of the trial.
+    const AIM = [0.8, 0.68, 0.56, 0.45, 0.35], late = 1 + 0.008 * S.day;
+    S.bots.slice().sort((a, b) => b.renown - a.renown).forEach((b, i) => {
+      const gap = S.renown * AIM[i] * late * F.mul('rivalChase') - b.renown;
+      if (gap > 0) b.renown += Math.round(gap * 0.3);
+    });
   }
 
   /* ---------- quests ---------- */

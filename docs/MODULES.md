@@ -121,6 +121,15 @@ Check for existence before use.
 - `F.story.flag(name)` (story.js): true if a story flag is set. `F.story.act()` current act number.
 - `F.career` (career.js): `F.career.realm()` current difficulty realm (0 = first), `F.career.has(perkId)`.
 
+### Module exports in the current build
+
+- `F.career`: `realm()`, `origin()`, `has(boon)`, `title()`, `profile()`, `judge()`. Profile lives in localStorage key `fusehold-career-v1`.
+- `F.inv`: `def, add, count, take, name, all, ids, value, info`. `F.arcana` holds cultivation, spells and manuals.
+- `F.warfare`: forecast, tower loadout, stances, strongholds and blueprints.
+- `F.story`: `flag, act, bond, seen, queue, show, play`.
+- `F.chat`, `F.exchange`: world chat, Buzz and auctions.
+- Extra modifier keys read by sim.js: `horde`, `botIncome`, `nodeYield`, `rivalChase` (how hard rivals chase the leader's renown each dawn).
+
 ## Testing
 
 - `node --check js/<file>.js`

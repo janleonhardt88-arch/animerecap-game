@@ -27,7 +27,7 @@
     }
     return h + '</div>';
   }
-  function safe(fn, a, b, c) { try { const r = fn(a, b, c); return r == null ? '' : r; } catch (err) { console.error(err); return ''; } }
+  function safe(fn, ...a) { try { const r = fn(...a); return r == null ? '' : r; } catch (err) { console.error(err); return ''; } }
   const subSel = {};
   const chip = (ok, txt) => '<span class="tag ' + (ok ? 'ok' : 'bad') + '">' + txt + '</span>';
   function odds(r) { return r >= 1.6 ? ['Sure win', 'ok'] : r >= 1.15 ? ['Likely win', 'ok'] : r >= 0.9 ? ['Coin flip', 'warn'] : ['Likely defeat', 'bad']; }
@@ -45,7 +45,8 @@
     const inc = S.parties.filter(p => p.target === 'h0' && p.mode === 'go');
     for (const p of inc.slice(0, 2)) {
       const m = p.owner === 'm' ? 1 : F.bMult(F.bot(p.owner));
-      const A = F.effPow(p.army, S.troops, m), D = F.effPow(S.troops, p.army, F.dMult());
+      const bc = F.emit('battleCalc', { side: p.owner === 'm' ? 'siege' : 'defend', kind: 'hold', e: W.byId.h0, party: p, hero: null, am: m * (p.am || 1), dm: F.dMult(), preview: true });
+      const A = F.effPow(p.army, S.troops, bc.am), D = F.effPow(S.troops, p.army, bc.dm);
       h += '<button class="alert" data-act="focusp:' + p.id + '"><b>' + (p.owner === 'm' ? F.SPECIES[p.type].role + ' horde' : esc(F.bn(F.bot(p.owner)))) + '</b> reaches Fusehold in ' + secs(F.eta(p)) +
         '. Attack ' + F.fmt(A) + ' vs your defense ' + F.fmt(D) + (D < A ? '. Bring troops home!' : '.') + '</button>';
     }
@@ -295,7 +296,7 @@
     else if (type === 'grow') sfx('level'), modal('<h2 class="win">Fusehold is now a ' + F.RANKS[d.rank] + '</h2><p>You are ' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][d.place - 1] + ' on the island to reach this rank. +' + d.ren + ' renown.</p><p>Troops +10% power, fusion up to ' + F.TIERS[F.fuseCap()] + ', higher building limits' + (d.rank === 2 ? ', and you can recruit all four peoples' : '') + '.</p>' + (d.loot ? '<p>First-place chest:</p>' + lootList(d.loot) : ''));
     else if (type === 'end') {
       const pos = d.findIndex(r => r.who === 'p') + 1;
-      modal('<h2 class="win">The trial is over</h2><p>You finished <b>' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][pos - 1] + '</b> of six lords.</p><ol class="loot">' + d.map(r => '<li>' + esc(r.name) + ', ' + F.RANKS[r.rank] + ', ' + F.fmt(r.renown) + ' renown</li>').join('') + '</ol><p class="dim">You can keep playing. The hordes keep coming.</p>');
+      modal('<h2 class="win">The trial is over</h2><p>You finished <b>' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][pos - 1] + '</b> of six lords.</p><ol class="loot">' + d.map(r => '<li>' + esc(r.name) + ', ' + F.RANKS[r.rank] + ', ' + F.fmt(r.renown) + ' renown</li>').join('') + '</ol><p class="dim">The Arbiter will now judge you. After that you can keep playing: the hordes keep coming.</p>');
     }
   };
 
