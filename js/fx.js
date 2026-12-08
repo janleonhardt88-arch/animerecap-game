@@ -365,6 +365,7 @@
 
   /* ---------- Game Event Hooks ---------- */
   F.on('fuse', d => {
+    if (d && d.auto) return;   // automatic fusion stays silent
     const pt = tapPoint(0.45);
     burst(pt.x, pt.y, 34, {
       colors: ['#fff6cc', '#f6c957', '#ffcb47', '#cbb8ff'],

@@ -131,7 +131,7 @@
     return { made, used };
   };
   F.canFuse = a => F.TYPES.some(t => a[t].some((v, i) => i < F.fuseCap() && v >= F.NEED[i]));
-  F.fuse = function () { if (!F.canChannel()) return { made: 0, used: 0, blocked: true }; const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge') + F.sum('fuseBonus')); if (r.made) { S.stats.fused += r.made; F.fire('fuse', r); } return r; };
+  F.fuse = function (auto) { if (!F.canChannel()) return { made: 0, used: 0, blocked: true }; const r = F.fuseArmy(S.troops, F.fuseCap(), 0.08 * F.sk('surge') + F.sum('fuseBonus')); if (r.made) { S.stats.fused += r.made; if (auto === true) r.auto = true; F.fire('fuse', r); } return r; };
   F.recruitWorkers = function (n) {
     const room = F.wcap() - F.workCount();
     if (n === 'max') n = Math.min(Math.floor(S.gold / 5), room);
@@ -726,7 +726,7 @@
         const n = Math.min(room, Math.floor(Math.min(S.autoPot, pot0 / types.length) / cost), Math.floor(S.gold / cost));
         if (n > 0 && !F.recruit(t, n)) { S.autoPot -= n * cost; S.autoSpent = (S.autoSpent || 0) + n * cost; bought = true; }
       }
-      if (bought && F.autoFuse() && F.canFuse(S.troops)) F.fuse();
+      if (bought && F.autoFuse() && F.canFuse(S.troops)) F.fuse(true);
     }
     lastGold = S.gold;
   }
