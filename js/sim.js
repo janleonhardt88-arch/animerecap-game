@@ -698,6 +698,8 @@
   F.setAutoFuse = on => { S.auto = !!on; };
   // Auto-recruit: spend a share of newly earned gold on your own people (cheapest troops), up to barracks room.
   F.autoBuy = () => (S && S.autoBuy) || 0;
+  F.autoMix = () => (S && S.autoMix) || 'mine';
+  F.setAutoMix = v => { S.autoMix = v === 'all' ? 'all' : 'mine'; };
   F.setAutoBuy = v => { S.autoBuy = Math.max(0, Math.min(1, +v || 0)); S.autoPot = 0; lastGold = S.gold; };
   let lastGold = null;
   F.on('newgame', () => { lastGold = null; }); F.on('load', () => { lastGold = null; });
@@ -715,9 +717,16 @@
     const gain = S.gold - lastGold, share = F.autoBuy();
     if (share > 0 && gain > 0) S.autoPot = Math.min(S.gold, (S.autoPot || 0) + gain * share);
     if (share > 0 && S.autoPot >= 1) {
-      const t = S.starter, cost = F.recruitCost(t), room = F.cap() - F.troopsTotal();
-      const n = Math.min(room, Math.floor(S.autoPot / cost), Math.floor(S.gold / cost));
-      if (n > 0 && !F.recruit(t, n)) { S.autoPot -= n * cost; S.autoSpent = (S.autoSpent || 0) + n * cost; if (F.autoFuse() && F.canFuse(S.troops)) F.fuse(); }
+      // 'mine': only your own people. 'all': split evenly across every people you can recruit.
+      const types = S.autoMix === 'all' ? F.TYPES.filter(t => F.canRecruit(t)) : [S.starter];
+      const pot0 = S.autoPot, room0 = F.cap() - F.troopsTotal();
+      let bought = false;
+      for (const t of types) {
+        const cost = F.recruitCost(t), room = Math.min(F.cap() - F.troopsTotal(), Math.ceil(room0 / types.length));
+        const n = Math.min(room, Math.floor(Math.min(S.autoPot, pot0 / types.length) / cost), Math.floor(S.gold / cost));
+        if (n > 0 && !F.recruit(t, n)) { S.autoPot -= n * cost; S.autoSpent = (S.autoSpent || 0) + n * cost; bought = true; }
+      }
+      if (bought && F.autoFuse() && F.canFuse(S.troops)) F.fuse();
     }
     lastGold = S.gold;
   }

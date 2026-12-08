@@ -192,8 +192,9 @@
       '<p class="dim">2 Common fuse into 1 Uncommon, then 3, 4, 5, 6 and 7 per step. Each step is about 30% stronger than what went in and frees barracks space. Your ' + F.RANKS[S.b.hall] + ' can fuse up to <b style="color:' + F.TCOL[cap] + '">' + F.TIERS[cap] + '</b>.</p>' +
       (F.autoFuse() ? '' : '<button class="fuse" data-act="fuse"' + dis(!ch || !F.canFuse(S.troops)) + '>Fuse all troops</button>') +
       '<div class="auto-row"><span class="auto-k">Auto-fuse</span><div class="seg mini"><button class="' + (F.autoFuse() ? 'on' : '') + '" data-act="autofuse:1">On</button><button class="' + (F.autoFuse() ? '' : 'on') + '" data-act="autofuse:0">Off</button></div></div>' +
-      '<div class="auto-row"><span class="auto-k">Auto-recruit<small>share of new gold spent on ' + F.SPECIES[S.starter].name + '</small></span><div class="seg mini">' +
+      '<div class="auto-row"><span class="auto-k">Auto-recruit<small>share of new gold spent on ' + (F.autoMix() === 'all' ? 'every people you can recruit, split evenly' : F.SPECIES[S.starter].name) + '</small></span><div class="seg mini">' +
       [0, 0.25, 0.5, 0.75, 1].map(v => '<button class="' + (F.autoBuy() === v ? 'on' : '') + '" data-act="autobuy:' + v + '">' + (v ? Math.round(v * 100) + '%' : 'Off') + '</button>').join('') + '</div></div>' +
+      (F.autoBuy() ? '<div class="auto-row"><span class="auto-k">Recruit</span><div class="seg mini"><button class="' + (F.autoMix() === 'all' ? '' : 'on') + '" data-act="automix:mine">' + F.SPECIES[S.starter].name + '</button><button class="' + (F.autoMix() === 'all' ? 'on' : '') + '" data-act="automix:all">All peoples</button></div></div>' : '') +
       (F.autoBuy() ? '<p class="auto-note">Spent so far: ' + F.fmt(S.autoSpent || 0) + ' gold' + (F.troopsTotal() >= F.cap() ? ' · barracks full, waiting for fusion or more Barracks' : '') + '</p>' : '') + '</div>';
     for (const t of F.TYPES) {
       const sp = F.SPECIES[t], open = F.canRecruit(t), cost = F.recruitCost(t), room = F.cap() - F.troopsTotal(), mx = Math.max(0, Math.min(Math.floor(S.gold / cost), room));
@@ -368,6 +369,7 @@
       case 'compose': { const h = S.heroes.find(x => !x.busy); if (!h) { err = 'Every hero is out. Wait for a party to return, or hire another hero.'; break; } comp = { target: sel.id, hero: h.id, frac: 0.5 }; break; }
       case 'chero': if (comp) comp.hero = +v; break;
       case 'striptog': stripOpen = !stripOpen; try { localStorage.setItem('fh-strip', stripOpen ? '1' : '0'); } catch (e) {} break;
+      case 'automix': F.setAutoMix(v); break;
       case 'cfrac': if (comp) comp.frac = +v; break;
       case 'clead': if (comp) comp.lead = v === '1'; break;
       case 'send': if (comp) { err = F.send(comp.target, comp.hero, comp.frac, !!comp.lead && F.canChannel()); if (!err) { toast(comp.lead ? 'You ride out. Fusion sleeps until you return.' : 'Party sent'); comp = null; } } break;
