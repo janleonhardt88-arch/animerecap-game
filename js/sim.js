@@ -700,7 +700,7 @@
   F.autoBuy = () => (S && S.autoBuy) || 0;
   F.autoMix = () => (S && S.autoMix) || 'mine';
   F.setAutoMix = v => { S.autoMix = v === 'all' ? 'all' : 'mine'; };
-  F.setAutoBuy = v => { S.autoBuy = Math.max(0, Math.min(1, +v || 0)); S.autoPot = 0; lastGold = S.gold; };
+  F.setAutoBuy = v => { S.autoBuy = Math.max(0, Math.min(1, +v || 0)); S.autoPot = S.gold * S.autoBuy; lastGold = S.gold; };   // the chosen share of the gold you already have goes in at once
   let lastGold = null;
   F.on('newgame', () => { lastGold = null; }); F.on('load', () => { lastGold = null; });
   let autoT = 0;
